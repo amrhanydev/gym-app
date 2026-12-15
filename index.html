@@ -127,6 +127,7 @@ header button.ghost { background: transparent; color: #fff; border-color: #47618
   </form>
   <form id="signup-form" class="card login">
     <h2>أول تشغيل: إنشاء حساب المالك</h2>
+    <label>اسم الجيم<input id="s-gym" placeholder="مثال: جيم النخبة" required></label>
     <label>البريد الإلكتروني<input id="s-email" type="email" required></label>
     <label>كلمة السر<input id="s-pass" type="password" minlength="8" required></label>
     <button class="primary" type="submit">إنشاء الحساب</button>
@@ -489,8 +490,9 @@ document.addEventListener("DOMContentLoaded", () => {
     e.preventDefault();
     try {
       await signUp($("#s-email").value.trim(), $("#s-pass").value);
-      const g = prompt("اسم الجيم لإنشاء الحساب", "جيم");
-      if (g) await bootstrap(g, $("#s-email").value.trim());
+      const gymField = $("#s-gym");
+      const g = (gymField && gymField.value.trim()) || "جيم";
+      await bootstrap(g, $("#s-email").value.trim());
       await loadProfile(); enterApp();
     } catch (err) { $("#login-err").textContent = "تعذر الإنشاء: " + err.message; }
   });
