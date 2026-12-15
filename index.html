@@ -283,8 +283,8 @@ const S = { token: null, refresh: null, user: null, gym: null, profile: null };
 const $ = (s) => document.querySelector(s);
 const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 
-function save() { localStorage.setItem("gym_session", JSON.stringify({ token: S.token, refresh: S.refresh })); }
-function load() { try { const s = JSON.parse(localStorage.getItem("gym_session") || "{}"); S.token = s.token || null; S.refresh = s.refresh || null; } catch (e) { } }
+function save() { localStorage.setItem("gym_session", JSON.stringify({ token: S.token, refresh: S.refresh, user: S.user || null })); }
+function load() { try { const s = JSON.parse(localStorage.getItem("gym_session") || "{}"); S.token = s.token || null; S.refresh = s.refresh || null; S.user = s.user || null; } catch (e) { } }
 
 async function auth(path, body) {
   const r = await fetch(SUPABASE_URL + "/auth/v1/" + path, {
@@ -390,9 +390,10 @@ function show(view) {
 async function boot() {
   load();
   if (!S.token) { $("#login").classList.remove("hidden"); return; }
-  try { await loadProfile(); enterApp(); }
-  catch (e) {
-    // جلسة قديمة بلا ملف مستخدم (مثلاً حُذف الحساب): نمسحها ونرجع لشاشة الدخول
+  try { await loadProfile(); enterApp(); return; }
+  catch (e) { /* نحاول تجديد الجلسة قبل تسجيل الخروج */ }
+  try { await refreshSession(); await loadProfile(); enterApp(); return; }
+  catch (e2) {
     S.token = null; S.refresh = null; S.user = null;
     localStorage.removeItem("gym_session");
     $("#login").classList.remove("hidden");
@@ -400,7 +401,13 @@ async function boot() {
 }
 
 async function loadProfile() {
-  const rows = await api("profiles?select=id,gym_id,full_name,role&id=eq." + (S.user && S.user.id ? S.user.id : ""));
+  if (!S.user || !S.user.id) {
+    const r = await fetch(SUPABASE_URL + "/auth/v1/user", { headers: { apikey: API_KEY, Authorization: "Bearer " + S.token } });
+    if (!r.ok) throw new Error("انتهت الجلسة");
+    S.user = await r.json();
+    save();
+  }
+  const rows = await api("profiles?select=id,gym_id,full_name,role&id=eq." + S.user.id);
   if (!rows || !rows.length) throw new Error("لا يوجد ملف مستخدم");
   S.profile = rows[0];
   S.gym = rows[0].gym_id;
