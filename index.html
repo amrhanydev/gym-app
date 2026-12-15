@@ -463,8 +463,9 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
   background: #fff; border-radius: var(--r-lg); padding: 22px; width: 100%; max-width: 420px;
   box-shadow: var(--sh-lg); animation: rise .2s ease both;
 }
-.rc-head { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px dashed var(--line); padding-bottom: 12px; margin-bottom: 14px; }
+.rc-head { display: grid; grid-template-columns: 1fr auto; align-items: baseline; border-bottom: 1px dashed var(--line); padding-bottom: 12px; margin-bottom: 14px; }
 .rc-brand { font-weight: 700; font-size: 16px; color: var(--brand-700); }
+.rc-sub { font-size: 11px; color: var(--muted); }
 .rc-no { font-family: ui-monospace, monospace; font-size: 12px; color: var(--muted); }
 .rc-lines { display: flex; flex-direction: column; gap: 8px; }
 .rc-line { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; }
@@ -534,7 +535,7 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
   <aside class="rail">
     <div class="brand">
       <span class="brand-mark"><svg><use href="#i-dumbbell"></use></svg></span>
-      <span class="brand-name">إدارة الجيم</span>
+      <span class="brand-name" id="brand-name">إدارة الجيم</span>
     </div>
     <nav>
       <button data-view="members" class="active"><svg><use href="#i-users"></use></svg><span>الأعضاء</span></button>
@@ -881,6 +882,12 @@ async function loadProfile() {
   if (!rows || !rows.length) throw new Error("لا يوجد ملف مستخدم");
   S.profile = rows[0];
   S.gym = rows[0].gym_id;
+  try {
+    const g = await api("gyms?select=name&id=eq." + S.gym);
+    S.gymName = (g[0] && g[0].name) || "";
+    const bn = $("#brand-name");
+    if (bn && S.gymName) bn.textContent = S.gymName;
+  } catch (e) { /* اسم الجيم تحسيني */ }
   const nm = rows[0].full_name || "";
   const ini = nm.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("") || "م";
   $("#who").textContent = nm;
@@ -1387,7 +1394,8 @@ function showReceipt(p) {
   const box = $("#receipt-body");
   box.innerHTML = "";
   const head = el("div", "rc-head");
-  head.appendChild(el("div", "rc-brand", "إيصال تحصيل"));
+  head.appendChild(el("div", "rc-brand", (S.gymName || "إيصال تحصيل")));
+  head.appendChild(el("div", "rc-sub", "إيصال تحصيل"));
   head.appendChild(el("div", "rc-no", p.no));
   box.appendChild(head);
   const lines = [
@@ -1407,7 +1415,7 @@ function showReceipt(p) {
   });
   box.appendChild(tbl);
   if (p.note) box.appendChild(el("p", "rc-note", p.note));
-  box.appendChild(el("p", "rc-foot", "شكرًا لاشتراكك — " + (S.profile && S.profile.full_name ? S.profile.full_name : "")));
+  box.appendChild(el("p", "rc-foot", "شكرًا لاشتراكك" + (S.gymName ? " — " + S.gymName : "")));
   $("#receipt").classList.remove("hidden");
 }
 
