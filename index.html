@@ -125,6 +125,13 @@ header button.ghost { background: transparent; color: #fff; border-color: #47618
     <button class="primary" type="submit">دخول</button>
     <p id="login-err" class="err"></p>
   </form>
+  <form id="signup-form" class="card login">
+    <h2>أول تشغيل: إنشاء حساب المالك</h2>
+    <label>البريد الإلكتروني<input id="s-email" type="email" required></label>
+    <label>كلمة السر<input id="s-pass" type="password" minlength="8" required></label>
+    <button class="primary" type="submit">إنشاء الحساب</button>
+  </form>
+
 </section>
 
 <!-- التطبيق -->
@@ -281,6 +288,13 @@ function nextNumber(kind, prefix) {
   const n = parseInt(localStorage.getItem(key) || "0", 10) + 1;
   localStorage.setItem(key, String(n));
   return prefix + "-" + deviceCode() + "-" + pad(n, 6);
+}
+
+
+async function signUp(email, password) {
+  const j = await auth("signup", { email, password });
+  if (j.access_token) { S.token = j.access_token; S.refresh = j.refresh_token; S.user = j.user; save(); return true; }
+  throw new Error("تم إنشاء الحساب لكن يحتاج تأكيد البريد");
 }
 
 // ---------- واجهة ----------
@@ -470,6 +484,16 @@ async function bootstrap(gymName, ownerName) {
 
 // ---------- الأحداث ----------
 document.addEventListener("DOMContentLoaded", () => {
+  const sf = $("#signup-form");
+  if (sf) sf.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await signUp($("#s-email").value.trim(), $("#s-pass").value);
+      const g = prompt("اسم الجيم لإنشاء الحساب", "جيم");
+      if (g) await bootstrap(g, $("#s-email").value.trim());
+      await loadProfile(); enterApp();
+    } catch (err) { $("#login-err").textContent = "تعذر الإنشاء: " + err.message; }
+  });
   $("#login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     try { await signIn($("#l-email").value.trim(), $("#l-pass").value); await loadProfile(); enterApp(); }
