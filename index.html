@@ -96,6 +96,13 @@ header button.ghost { background: transparent; color: #fff; border-color: #47618
 .row .name { font-weight: 600; flex: 1; }
 .row .meta { color: var(--muted); font-size: 13px; }
 .list-head, .row .member-barcode { display: none; }
+/* على الموبايل: الاسم في سطر والبيانات تحته، والزر على اليسار */
+@media (max-width: 899px) {
+  .row { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; }
+  .row .name { grid-column: 1; grid-row: 1; flex: none; }
+  .row .meta { grid-column: 1; grid-row: 2; }
+  .row button.ghost { grid-column: 2; grid-row: 1 / span 2; }
+}
 .empty { text-align: center; color: var(--muted); padding: 22px 0; }
 
 .result { font-size: 17px; font-weight: 600; text-align: center; padding: 12px; }
