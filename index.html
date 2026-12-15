@@ -1759,22 +1759,38 @@ async function loadStaff() {
   if (!box) return;
   box.innerHTML = "";
   try {
-    const rows = await api("profiles?select=id,full_name,role&gym_id=eq." + S.gym + "&id=neq." + S.profile.id);
-    if (!rows.length) {
-      box.appendChild(emptyState("مفيش موظفين لسه", "لما تضيف موظف هتقدر تحدد صلاحياته من هنا، وإنت كمالك عندك كل حاجة."));
-      return;
-    }
-    rows.forEach((p) => {
-      const row = el("div", "row");
+    const rows = await api("profiles?select=id,full_name,role,phone,must_change_password&gym_id=eq." + S.gym + "&id=neq." + S.profile.id);
+    if (!rows.length) { box.appendChild(emptyState("مفيش موظفين لسه", "أنشئ حساب موظف من الفورم فوق، وبعدها حدد صلاحياته.")); return; }
+    for (const p of rows) {
+      const card = el("div", "staff-card");
+      const head = el("div", "staff-head");
       const av = el("span", "avatar", initialsOf(p.full_name));
       av.style.background = avatarColor(p.full_name);
-      row.appendChild(av);
+      head.appendChild(av);
       const who = el("div", "who");
       who.appendChild(el("span", "name", p.full_name));
-      who.appendChild(el("span", "meta", ROLE_AR[p.role] || p.role));
-      row.appendChild(who);
-      box.appendChild(row);
-    });
+      who.appendChild(el("span", "meta", (ROLE_AR[p.role] || p.role) + (p.phone ? " · " + p.phone : "")));
+      head.appendChild(who);
+      card.appendChild(head);
+      let map = {};
+      try {
+        const perms = await api("profile_permissions?select=permission,allowed&profile_id=eq." + p.id);
+        (perms || []).forEach((x) => { map[x.permission] = x.allowed; });
+      } catch (e) { map = {}; }
+      const grid = el("div", "perm-grid");
+      PERMS.forEach(([key, label]) => {
+        const lab = el("label", "perm-chip");
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = map[key] === true;
+        cb.onchange = () => savePerm(p, key, cb.checked);
+        lab.appendChild(cb);
+        lab.appendChild(el("span", null, label));
+        grid.appendChild(lab);
+      });
+      card.appendChild(grid);
+      box.appendChild(card);
+    }
   } catch (e) { box.appendChild(emptyState("تعذر تحميل الموظفين", e.message)); }
 }
 
