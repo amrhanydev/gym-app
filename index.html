@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F3864">
+<title>نظام إدارة الجيم</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root {
+  --navy: #1F3864;
+  --blue: #2E5C8A;
+  --bg: #F4F6F9;
+  --card: #FFFFFF;
+  --text: #1B1F24;
+  --muted: #6B7280;
+  --ok: #15803D;
+  --bad: #B42318;
+  --line: #E3E7EE;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0; padding: 0; background: var(--bg); color: var(--text);
+  font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif;
+  font-size: 16px; line-height: 1.5;
+}
+
+.hidden { display: none !important; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; display: block; }
+.err { color: var(--bad); min-height: 22px; margin: 8px 0 0; font-size: 14px; }
+
+/* شاشة الدخول */
+#login { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+.login { width: 100%; max-width: 380px; }
+.login h1 { margin: 0 0 4px; font-size: 22px; color: var(--navy); }
+
+/* الهيكل */
+#app { display: flex; flex-direction: column; min-height: 100vh; }
+
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 12px 16px; background: var(--navy); color: #fff;
+}
+header .muted { color: #C9D4E6; }
+
+main { flex: 1; padding: 14px 14px 84px; max-width: 720px; width: 100%; margin: 0 auto; }
+
+nav {
+  position: fixed; inset-inline: 0; bottom: 0; display: flex;
+  background: #fff; border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+}
+nav button {
+  flex: 1; border: 0; background: none; padding: 10px 4px; font-size: 14px;
+  color: var(--muted); border-radius: 10px; font-family: inherit;
+}
+nav button.active { color: var(--navy); font-weight: 700; background: #EDF1F8; }
+
+/* البطاقات والحقول */
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  padding: 14px; margin: 0 0 14px;
+}
+.card h2 { margin: 0 0 10px; font-size: 17px; color: var(--navy); }
+
+label { display: block; margin: 0 0 10px; font-size: 14px; color: #374151; }
+input, select {
+  display: block; width: 100%; margin-top: 6px; padding: 12px;
+  font: inherit; color: var(--text); background: #FBFCFE;
+  border: 1px solid var(--line); border-radius: 10px;
+}
+input:focus, select:focus { outline: 2px solid #C7D6EC; border-color: var(--blue); }
+
+button { font-family: inherit; cursor: pointer; }
+button.primary {
+  width: 100%; padding: 13px; border: 0; border-radius: 10px;
+  background: var(--navy); color: #fff; font-size: 16px; font-weight: 600;
+}
+button.primary:active { background: var(--blue); }
+button.ghost {
+  border: 1px solid var(--line); background: #fff; color: var(--navy);
+  padding: 8px 12px; border-radius: 9px; font-size: 14px;
+}
+header button.ghost { background: transparent; color: #fff; border-color: #47618C; }
+
+.search { margin-bottom: 12px; background: #fff; }
+
+/* القوائم */
+.list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.row {
+  display: flex; align-items: center; gap: 10px; background: #fff;
+  border: 1px solid var(--line); border-radius: 12px; padding: 12px;
+}
+.row .name { font-weight: 600; flex: 1; }
+.row .meta { color: var(--muted); font-size: 13px; }
+.empty { text-align: center; color: var(--muted); padding: 22px 0; }
+
+.result { font-size: 17px; font-weight: 600; text-align: center; padding: 12px; }
+
+/* التنبيه */
+.toast {
+  position: fixed; inset-inline: 16px; bottom: 84px; margin: auto; max-width: 480px;
+  background: #1B1F24; color: #fff; padding: 12px 14px; border-radius: 10px;
+  opacity: 0; transform: translateY(10px); transition: .2s; pointer-events: none; z-index: 50;
+}
+.toast.show { opacity: 1; transform: none; }
+.toast.ok { background: var(--ok); }
+.toast.bad { background: var(--bad); }
+
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast"></div>
+
+<!-- تسجيل الدخول -->
+<section id="login" class="hidden">
+  <form id="login-form" class="card login">
+    <h1>نظام إدارة الجيم</h1>
+    <p class="muted">ادخل بحسابك</p>
+    <label>البريد الإلكتروني<input id="l-email" type="email" autocomplete="username" required></label>
+    <label>كلمة السر<input id="l-pass" type="password" autocomplete="current-password" required></label>
+    <button class="primary" type="submit">دخول</button>
+    <p id="login-err" class="err"></p>
+  </form>
+</section>
+
+<!-- التطبيق -->
+<div id="app" class="hidden">
+  <header>
+    <div>
+      <strong>نظام إدارة الجيم</strong>
+      <span id="who" class="muted small"></span>
+    </div>
+    <button id="logout" class="ghost">خروج</button>
+  </header>
+
+  <main>
+    <!-- الأعضاء -->
+    <section id="view-members" class="view">
+      <input id="m-search" class="search" placeholder="ابحث بالاسم أو الموبايل أو الباركود">
+      <div id="members-list" class="list"></div>
+      <form id="add-member" class="card">
+        <h2>عضو جديد</h2>
+        <label>الاسم<input id="m-name" required></label>
+        <label>الموبايل<input id="m-phone" inputmode="tel" required></label>
+        <button class="primary" type="submit">إضافة العضو</button>
+      </form>
+    </section>
+
+    <!-- الاشتراكات -->
+    <section id="view-subs" class="view hidden">
+      <form id="sub-form" class="card">
+        <h2>اشتراك جديد</h2>
+        <label>معرّف العضو<input id="sub-member" placeholder="من شاشة الأعضاء اضغط «اشتراك»" required></label>
+        <label>النوع<select id="sub-plan" required></select></label>
+        <label>تاريخ البداية<input id="sub-start" type="date"></label>
+        <button class="primary" type="submit">إنشاء الاشتراك</button>
+      </form>
+    </section>
+
+    <!-- الحضور -->
+    <section id="view-attendance" class="view hidden">
+      <form id="att-form" class="card">
+        <h2>تسجيل حضور</h2>
+        <label>باركود العضو<input id="att-code" placeholder="امسح الباركود أو اكتبه" autocomplete="off" required></label>
+        <button class="primary" type="submit">تسجيل</button>
+      </form>
+      <p id="att-result" class="result"></p>
+    </section>
+
+    <!-- الأنواع -->
+    <section id="view-plans" class="view hidden">
+      <div id="plans-list" class="list"></div>
+      <form id="add-plan" class="card">
+        <h2>نوع اشتراك</h2>
+        <label>الاسم<input id="p-name" required></label>
+        <label>النوع
+          <select id="p-kind">
+            <option value="monthly">شهري</option>
+            <option value="sessions">عدد حصص</option>
+          </select>
+        </label>
+        <label id="p-sessions-wrap" class="hidden">عدد الحصص<input id="p-sessions" type="number" min="1"></label>
+        <label>السعر بالجنيه<input id="p-price" type="number" step="0.5" min="0" required></label>
+        <button class="primary" type="submit">حفظ النوع</button>
+      </form>
+    </section>
+  </main>
+
+  <nav>
+    <button data-view="members" class="active">الأعضاء</button>
+    <button data-view="subs">اشتراك</button>
+    <button data-view="attendance">حضور</button>
+    <button data-view="plans">الأنواع</button>
+  </nav>
+</div>
+
+<script>
+// نظام إدارة الجيم — نواة التطبيق
+// يعمل مباشرة مع Supabase REST + Auth بدون أي مكتبات خارجية.
+const SUPABASE_URL = "https://pzmmmitmcyqocspnuoan.supabase.co";
+const API_KEY = "sb_publishable_FqtwiYOhGAUv2nMoAqMdUQ_PV586_oQ";
+const S = { token: null, refresh: null, user: null, gym: null, profile: null };
+
+const $ = (s) => document.querySelector(s);
+const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+
+function save() { localStorage.setItem("gym_session", JSON.stringify({ token: S.token, refresh: S.refresh })); }
+function load() { try { const s = JSON.parse(localStorage.getItem("gym_session") || "{}"); S.token = s.token || null; S.refresh = s.refresh || null; } catch (e) { } }
+
+async function auth(path, body) {
+  const r = await fetch(SUPABASE_URL + "/auth/v1/" + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: API_KEY },
+    body: JSON.stringify(body || {})
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error_description || j.msg || j.message || ("HTTP " + r.status));
+  return j;
+}
+
+async function signIn(email, password) {
+  const j = await auth("token?grant_type=password", { email, password });
+  S.token = j.access_token; S.refresh = j.refresh_token; S.user = j.user;
+  save();
+}
+
+async function refreshSession() {
+  if (!S.refresh) throw new Error("no session");
+  const j = await auth("token?grant_type=refresh_token", { refresh_token: S.refresh });
+  S.token = j.access_token; S.refresh = j.refresh_token || S.refresh; S.user = j.user;
+  save();
+}
+
+async function api(path, opts = {}, retry = true) {
+  const r = await fetch(SUPABASE_URL + "/rest/v1/" + path, {
+    method: opts.method || "GET",
+    headers: {
+      apikey: API_KEY,
+      Authorization: "Bearer " + S.token,
+      "Content-Type": "application/json",
+      Prefer: opts.prefer || "return=representation"
+    },
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  if (r.status === 401 && retry && S.refresh) { await refreshSession(); return api(path, opts, false); }
+  const txt = await r.text();
+  const data = txt ? JSON.parse(txt) : null;
+  if (!r.ok) throw new Error((data && (data.message || data.hint || data.details)) || ("HTTP " + r.status));
+  return data;
+}
+
+// ---------- البحث الذكي: تطبيع الحروف العربية ----------
+function normalizeAr(s) {
+  return (s || "")
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ؤ/g, "و")
+    .replace(/ئ/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+const pad = (n, w) => String(n).padStart(w, "0");
+function newId() { return crypto.randomUUID(); }
+
+// ترقيم على الجهاز: بادئة الجهاز + تسلسل محلي
+function deviceCode() {
+  let c = localStorage.getItem("gym_device");
+  if (!c) { c = "A"; localStorage.setItem("gym_device", c); }
+  return c;
+}
+function nextNumber(kind, prefix) {
+  const key = "seq_" + kind;
+  const n = parseInt(localStorage.getItem(key) || "0", 10) + 1;
+  localStorage.setItem(key, String(n));
+  return prefix + "-" + deviceCode() + "-" + pad(n, 6);
+}
+
+// ---------- واجهة ----------
+function toast(msg, kind) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.className = "toast show " + (kind || "");
+  clearTimeout(t._t);
+  t._t = setTimeout(() => { t.className = "toast"; }, 3800);
+}
+
+function show(view) {
+  document.querySelectorAll(".view").forEach((v) => v.classList.add("hidden"));
+  $("#view-" + view).classList.remove("hidden");
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+  if (view === "members") loadMembers();
+  if (view === "plans") loadPlans();
+  if (view === "subs") prepareSub();
+  if (view === "attendance") prepareAttendance();
+}
+
+async function boot() {
+  load();
+  if (!S.token) { $("#login").classList.remove("hidden"); return; }
+  try { await loadProfile(); enterApp(); }
+  catch (e) {
+    const g = prompt("أول تشغيل: اكتب اسم الجيم لإنشاء الحساب", "جيم");
+    if (!g) { $("#login").classList.remove("hidden"); return; }
+    try { await bootstrap(g, S.user && S.user.email ? S.user.email : "المدير"); await loadProfile(); enterApp(); }
+    catch (err) { toast("تعذر إنشاء الجيم: " + err.message, "bad"); $("#login").classList.remove("hidden"); }
+  }
+}
+
+async function loadProfile() {
+  const rows = await api("profiles?select=id,gym_id,full_name,role&id=eq." + (S.user && S.user.id ? S.user.id : ""));
+  if (!rows || !rows.length) throw new Error("لا يوجد ملف مستخدم");
+  S.profile = rows[0];
+  S.gym = rows[0].gym_id;
+  $("#who").textContent = rows[0].full_name + " — " + rows[0].role;
+}
+
+function enterApp() {
+  $("#login").classList.add("hidden");
+  $("#app").classList.remove("hidden");
+  show("members");
+}
+
+// ---------- الأعضاء ----------
+async function loadMembers(q) {
+  const box = $("#members-list");
+  box.innerHTML = "";
+  let path = "members?select=id,member_no,barcode_value,full_name,phone,status&gym_id=eq." + S.gym + "&deleted_at=is.null&order=created_at.desc&limit=50";
+  if (q) path += "&or=(search_name.ilike.*" + encodeURIComponent(normalizeAr(q)) + "*,phone.ilike.*" + encodeURIComponent(q) + "*,barcode_value.ilike.*" + encodeURIComponent(q) + "*)";
+  try {
+    const rows = await api(path);
+    if (!rows.length) { box.appendChild(el("div", "empty", "لا يوجد أعضاء بعد")); return; }
+    rows.forEach((m) => {
+      const row = el("div", "row");
+      row.appendChild(el("div", "name", m.full_name));
+      row.appendChild(el("div", "meta", m.phone + " · " + m.member_no));
+      const b = el("button", "ghost", "اشتراك");
+      b.onclick = () => { $("#sub-member").value = m.id; show("subs"); };
+      row.appendChild(b);
+      box.appendChild(row);
+    });
+  } catch (e) { box.appendChild(el("div", "empty", "خطأ: " + e.message)); }
+}
+
+async function addMember(e) {
+  e.preventDefault();
+  const name = $("#m-name").value.trim();
+  const phone = $("#m-phone").value.trim();
+  if (!name || !phone) return toast("الاسم والموبايل مطلوبان", "bad");
+  const id = newId();
+  const body = [{
+    id, gym_id: S.gym, member_no: nextNumber("member", "M"), barcode_value: nextNumber("barcode", "GYM"),
+    full_name: name, search_name: normalizeAr(name), phone, status: "active", joined_at: new Date().toISOString().slice(0, 10)
+  }];
+  try {
+    await api("members", { method: "POST", body });
+    $("#m-name").value = ""; $("#m-phone").value = "";
+    toast("تم إضافة العضو " + body[0].member_no, "ok");
+    loadMembers();
+  } catch (err) { toast("لم يُحفظ: " + err.message, "bad"); }
+}
+
+// ---------- أنواع الاشتراك ----------
+async function loadPlans() {
+  const box = $("#plans-list");
+  box.innerHTML = "";
+  const rows = await api("membership_plans?select=*&gym_id=eq." + S.gym + "&deleted_at=is.null&order=sort_order");
+  if (!rows.length) { box.appendChild(el("div", "empty", "أضف نوع اشتراك أولاً")); return; }
+  rows.forEach((p) => {
+    const row = el("div", "row");
+    row.appendChild(el("div", "name", p.name));
+    row.appendChild(el("div", "meta", (p.kind === "sessions" ? p.session_count + " حصة" : p.duration_days + " يوم") + " · " + (p.price / 100) + " جنيه"));
+    box.appendChild(row);
+  });
+}
+
+async function addPlan(e) {
+  e.preventDefault();
+  const name = $("#p-name").value.trim();
+  const kind = $("#p-kind").value;
+  const price = Math.round(parseFloat($("#p-price").value || "0") * 100);
+  const sessions = kind === "sessions" ? parseInt($("#p-sessions").value || "0", 10) : null;
+  if (!name || !price) return toast("الاسم والسعر مطلوبان", "bad");
+  if (kind === "sessions" && !sessions) return toast("عدد الحصص مطلوب", "bad");
+  try {
+    await api("membership_plans", { method: "POST", body: [{ id: newId(), gym_id: S.gym, name, kind, price, session_count: sessions, duration_days: kind === "monthly" ? 30 : 90, is_active: true }] });
+    toast("تم حفظ النوع", "ok");
+    $("#p-name").value = ""; $("#p-price").value = "";
+    loadPlans();
+  } catch (err) { toast("لم يُحفظ: " + err.message, "bad"); }
+}
+
+// ---------- إنشاء اشتراك ----------
+async function prepareSub() {
+  const sel = $("#sub-plan");
+  sel.innerHTML = "";
+  const plans = await api("membership_plans?select=id,name,kind,price,session_count&gym_id=eq." + S.gym + "&is_active=eq.true&order=sort_order");
+  plans.forEach((p) => { const o = el("option", null, p.name + " — " + (p.price / 100) + " ج"); o.value = p.id; o.dataset.p = JSON.stringify(p); sel.appendChild(o); });
+}
+
+async function createSub(e) {
+  e.preventDefault();
+  const memberId = $("#sub-member").value.trim();
+  const planId = $("#sub-plan").value;
+  if (!memberId || !planId) return toast("اختر العضو والنوع", "bad");
+  const plan = JSON.parse($("#sub-plan").selectedOptions[0].dataset.p);
+  const start = $("#sub-start").value || new Date().toISOString().slice(0, 10);
+  const end = new Date(start);
+  if (plan.kind === "monthly") end.setMonth(end.getMonth() + 1); else end.setDate(end.getDate() + 90);
+  const body = [{
+    id: newId(), gym_id: S.gym, member_id: memberId, plan_id: planId, kind: plan.kind,
+    start_date: start, end_date: end.toISOString().slice(0, 10),
+    sessions_total: plan.kind === "sessions" ? plan.session_count : null,
+    price: plan.price, discount: 0, total_due: plan.price, status: "active"
+  }];
+  try {
+    await api("subscriptions", { method: "POST", body });
+    toast("تم إنشاء الاشتراك", "ok");
+  } catch (err) { toast("لم يُنشأ: " + err.message, "bad"); }
+}
+
+// ---------- الحضور ----------
+async function prepareAttendance() { $("#att-result").textContent = ""; }
+
+async function checkIn(code) {
+  const out = $("#att-result");
+  out.textContent = "جارٍ الفحص…";
+  try {
+    const m = await api("members?select=id,full_name,status&gym_id=eq." + S.gym + "&barcode_value=eq." + encodeURIComponent(code) + "&deleted_at=is.null");
+    if (!m.length) { out.textContent = "لا يوجد عضو بهذا الباركود"; return; }
+    const member = m[0];
+    const subs = await api("subscriptions?select=id,kind,end_date,sessions_total,status&member_id=eq." + member.id + "&status=eq.active&order=start_date.desc&limit=1");
+    if (!subs.length) { out.textContent = member.full_name + ": لا يوجد اشتراك"; return; }
+    const s = subs[0];
+    const today = new Date().toISOString().slice(0, 10);
+    const used = await api("attendance?select=id&subscription_id=eq." + s.id + "&status=eq.allowed");
+    const left = s.kind === "sessions" ? (s.sessions_total || 0) - used.length : null;
+    if (s.end_date < today) { out.textContent = member.full_name + ": الاشتراك انتهى في " + s.end_date; return; }
+    if (left !== null && left <= 0) { out.textContent = member.full_name + ": انتهت حصصه"; return; }
+    await api("attendance", { method: "POST", body: [{ id: newId(), gym_id: S.gym, member_id: member.id, subscription_id: s.id, check_in_at: new Date().toISOString(), local_date: today, method: "manual", status: "allowed", staff_id: S.profile.id }] });
+    out.textContent = member.full_name + ": تم تسجيل الحضور" + (left !== null ? " — متبقي " + (left - 1) + " حصة" : "");
+  } catch (e) {
+    out.textContent = e.message.includes("attendance_one_per_day") ? "حضوره مسجل اليوم بالفعل" : "خطأ: " + e.message;
+  }
+}
+
+
+// تسجيل عامل الخدمة (تثبيت كتطبيق + عمل بلا إنترنت للملفات)
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+
+// تهيئة أول جيم عند أول دخول
+async function bootstrap(gymName, ownerName) {
+  const r = await fetch(SUPABASE_URL + "/rest/v1/rpc/bootstrap_gym", {
+    method: "POST",
+    headers: { apikey: API_KEY, Authorization: "Bearer " + S.token, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_gym_name: gymName, p_owner_name: ownerName })
+  });
+  if (!r.ok) throw new Error((await r.text()) || "bootstrap failed");
+  return r.json();
+}
+
+// ---------- الأحداث ----------
+document.addEventListener("DOMContentLoaded", () => {
+  $("#login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try { await signIn($("#l-email").value.trim(), $("#l-pass").value); await loadProfile(); enterApp(); }
+    catch (err) { $("#login-err").textContent = "تعذر الدخول: " + err.message; }
+  });
+  document.querySelectorAll("nav button").forEach((b) => b.onclick = () => show(b.dataset.view));
+  $("#add-member").addEventListener("submit", addMember);
+  $("#add-plan").addEventListener("submit", addPlan);
+  $("#sub-form").addEventListener("submit", createSub);
+  $("#att-form").addEventListener("submit", (e) => { e.preventDefault(); checkIn($("#att-code").value.trim()); $("#att-code").value = ""; });
+  $("#m-search").addEventListener("input", (e) => loadMembers(e.target.value.trim()));
+  $("#p-kind").addEventListener("change", (e) => { $("#p-sessions-wrap").classList.toggle("hidden", e.target.value !== "sessions"); });
+  $("#logout").onclick = () => { localStorage.removeItem("gym_session"); location.reload(); };
+  boot();
+});
+
+</script>
+</body>
+</html>
