@@ -504,6 +504,14 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
 .edit-card #me-sub { margin: 0 0 16px; }
 .edit-card .receipt-actions { margin-top: 4px; }
 
+/* حساب الاشتراك */
+.calc { background: #F8FAFC; border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 14px; margin-bottom: 14px; }
+.calc-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 13.5px; color: var(--ink-2); }
+.calc-row strong { font-weight: 700; }
+.calc-row input { width: 90px; margin: 0; min-height: 38px; padding: 7px 10px; text-align: center; }
+.calc-row.total { border-top: 1px dashed var(--line); margin-top: 6px; padding-top: 10px; font-size: 15px; color: var(--ink); }
+.calc-row.total strong { color: var(--brand-700); font-size: 17px; }
+
 </style>
 </head>
 <body>
@@ -637,6 +645,11 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
         <div class="grid2">
           <label id="sub-plan-wrap">النوع<select id="sub-plan" required></select></label>
           <label>البداية<output id="sub-start-note" class="static">تبدأ الآن — وقت الضغط على الزر</output></label>
+        </div>
+        <div id="sub-calc" class="calc hidden">
+          <div class="calc-row"><span>سعر النوع</span><strong id="calc-price">—</strong></div>
+          <div class="calc-row"><span>خصم %</span><input id="sub-disc" type="number" min="0" max="100" step="1" value="0" inputmode="numeric"></div>
+          <div class="calc-row total"><span>الإجمالي المطلوب</span><strong id="calc-total">—</strong></div>
         </div>
         <div id="sub-plan-empty" class="notice hidden">
           <svg class="notice-ico"><use href="#i-tag"></use></svg>
@@ -1095,7 +1108,30 @@ async function prepareSub() {
   const ph = el("option", null, "اختر النوع");
   ph.value = "";
   sel.appendChild(ph);
+  updateSubCalc();
   plans.forEach((p) => { const o = el("option", null, p.name + " — " + (p.price / 100) + " ج"); o.value = p.id; o.dataset.p = JSON.stringify(p); sel.appendChild(o); });
+  updateSubCalc();
+}
+
+// حساب الإجمالي قبل الحفظ + خصم بالنسبة المئوية
+function subPlan() {
+  const sel = $("#sub-plan");
+  if (!sel || !sel.selectedOptions.length || !sel.selectedOptions[0].dataset.p) return null;
+  return JSON.parse(sel.selectedOptions[0].dataset.p);
+}
+
+function updateSubCalc() {
+  const box = $("#sub-calc");
+  if (!box) return;
+  const plan = subPlan();
+  if (!plan) { box.classList.add("hidden"); return; }
+  box.classList.remove("hidden");
+  const pct = Math.min(100, Math.max(0, parseFloat(($("#sub-disc") && $("#sub-disc").value) || "0")));
+  const price = plan.price || 0;
+  const disc = Math.round(price * pct / 100);
+  const total = price - disc;
+  $("#calc-price").textContent = egp(price);
+  $("#calc-total").textContent = egp(total) + (disc > 0 ? " (خصم " + egp(disc) + ")" : "");
 }
 
 async function createSub(e) {
@@ -1104,7 +1140,10 @@ async function createSub(e) {
   const planId = $("#sub-plan").value;
   if (!memberId) return toast("اختار عضو من شاشة الأعضاء الأول", "bad");
   if (!planId) return toast("اختر نوع الاشتراك الأول", "bad");
-  const plan = JSON.parse($("#sub-plan").selectedOptions[0].dataset.p);
+  const plan = subPlan();
+  if (!plan) return toast("اختر نوع الاشتراك الأول", "bad");
+  const pct = Math.min(100, Math.max(0, parseFloat(($("#sub-disc") && $("#sub-disc").value) || "0")));
+  const disc = Math.round((plan.price || 0) * pct / 100);
   const end = new Date();
   if (plan.kind === "monthly") end.setMonth(end.getMonth() + 1); else end.setDate(end.getDate() + 90);
   const endStr = end.getFullYear() + "-" + pad(end.getMonth() + 1, 2) + "-" + pad(end.getDate(), 2);
@@ -1112,7 +1151,7 @@ async function createSub(e) {
     id: newId(), gym_id: S.gym, member_id: memberId, plan_id: planId, kind: plan.kind,
     start_date: localToday(), end_date: endStr,
     sessions_total: plan.kind === "sessions" ? plan.session_count : null,
-    price: plan.price, discount: 0, total_due: plan.price, status: "active"
+    price: plan.price, discount: disc, total_due: plan.price - disc, status: "active"
   }];
   try {
     await api("subscriptions", { method: "POST", body });
