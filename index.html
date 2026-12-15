@@ -496,6 +496,14 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
 .notice-body span { font-size: 12.5px; color: var(--ink-2); }
 .notice .btn { width: auto; }
 
+/* تعديل العضو */
+.hint { font-size: 12px; color: var(--muted); margin: 8px 2px 0; }
+.row.clickable { cursor: pointer; }
+.edit-card { max-width: 420px; }
+.edit-card h2 { margin-bottom: 4px; }
+.edit-card #me-sub { margin: 0 0 16px; }
+.edit-card .receipt-actions { margin-top: 4px; }
+
 </style>
 </head>
 <body>
@@ -601,6 +609,7 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
           <svg class="search-ico"><use href="#i-search"></use></svg>
           <input id="m-search" class="search" placeholder="ابحث بالاسم أو الموبايل أو الباركود">
         </div>
+        <p class="hint">اضغط على أي عضو لتعديل اسمه أو رقمه.</p>
       </div>
 
       <div class="panel">
@@ -611,7 +620,8 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
       <form id="add-member" class="card form-card">
         <h2><svg class="h-ico"><use href="#i-plus"></use></svg> عضو جديد</h2>
         <div class="grid2">
-          <label>الاسم<input id="m-name" required></label>
+          <label>الاسم بالعربي<input id="m-name" required></label>
+          <label>الاسم بالإنجليزي (اختياري)<input id="m-name-en" dir="ltr" placeholder="Ahmed Sayed"></label>
           <label>الموبايل<input id="m-phone" inputmode="tel" required></label>
         </div>
         <button class="btn primary" type="submit">إضافة العضو</button>
@@ -742,6 +752,21 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
   </main>
 </div>
 
+
+
+<div id="member-edit" class="receipt-overlay hidden">
+  <form class="receipt edit-card" id="member-edit-form">
+    <h2>تعديل بيانات العضو</h2>
+    <p class="muted small" id="me-sub"></p>
+    <label>الاسم بالعربي<input id="me-name" required></label>
+    <label>الاسم بالإنجليزي<input id="me-name-en" dir="ltr" placeholder="Ahmed Sayed"></label>
+    <label>الموبايل<input id="me-phone" inputmode="tel" required></label>
+    <div class="receipt-actions">
+      <button class="btn ghost" type="button" id="me-cancel">إلغاء</button>
+      <button class="btn primary" type="submit">حفظ</button>
+    </div>
+  </form>
+</div>
 
 <div id="receipt" class="receipt-overlay hidden">
   <div class="receipt" id="receipt-body"></div>
@@ -958,8 +983,8 @@ function markPicked(name) {
 async function loadMembers(q) {
   const box = $("#members-list");
   box.innerHTML = "";
-  let path = "members?select=id,member_no,barcode_value,full_name,phone,status&gym_id=eq." + S.gym + "&deleted_at=is.null&order=created_at.desc&limit=50";
-  if (q) path += "&or=(search_name.ilike.*" + encodeURIComponent(normalizeAr(q)) + "*,phone.ilike.*" + encodeURIComponent(q) + "*,barcode_value.ilike.*" + encodeURIComponent(q) + "*)";
+  let path = "members?select=id,member_no,barcode_value,full_name,name_en,phone,status&gym_id=eq." + S.gym + "&deleted_at=is.null&order=created_at.desc&limit=50";
+  if (q) path += "&or=(search_name.ilike.*" + encodeURIComponent(normalizeAr(q)) + "*,name_en.ilike.*" + encodeURIComponent(q) + "*,phone.ilike.*" + encodeURIComponent(q) + "*,barcode_value.ilike.*" + encodeURIComponent(q) + "*)";
   try {
     const res = await Promise.all([
       api(path),
@@ -981,13 +1006,15 @@ async function loadMembers(q) {
       row.appendChild(av);
       const who = el("div", "who");
       who.appendChild(el("span", "name", m.full_name));
-      who.appendChild(el("span", "meta", m.phone + " · " + m.member_no));
+      who.appendChild(el("span", "meta", (m.name_en ? m.name_en + " · " : "") + m.phone + " · " + m.member_no));
       row.appendChild(who);
       row.appendChild(el("div", "member-barcode", m.barcode_value || ""));
       row.appendChild(memberPill(m, byMember[m.id], today, week));
       const b = el("button", "btn ghost sm", "اشتراك");
-      b.onclick = () => { $("#sub-member").value = m.id; markPicked(m.full_name); show("subs"); };
+      b.onclick = (ev) => { ev.stopPropagation(); $("#sub-member").value = m.id; markPicked(m.full_name); show("subs"); };
       row.appendChild(b);
+      row.classList.add("clickable");
+      row.onclick = () => openMemberEdit(m);
       box.appendChild(row);
     });
   } catch (e) { box.appendChild(emptyState("تعذر تحميل الأعضاء", e.message)); }
@@ -1002,13 +1029,15 @@ async function addMember(e) {
   const bar = peekNumber("barcode", "GYM");
   const body = [{
     id, gym_id: S.gym, member_no: num.value, barcode_value: bar.value,
-    full_name: name, search_name: normalizeAr(name), phone, status: "active", joined_at: new Date().toISOString().slice(0, 10)
+    full_name: name, name_en: ($("#m-name-en") && $("#m-name-en").value.trim()) || null,
+    search_name: normalizeAr(name), phone, status: "active", joined_at: localToday()
   }];
   try {
     await api("members", { method: "POST", body });
     commitNumber("member", num.n);
     commitNumber("barcode", bar.n);
     $("#m-name").value = ""; $("#m-phone").value = "";
+    if ($("#m-name-en")) $("#m-name-en").value = "";
     toast("تم إضافة العضو " + body[0].member_no, "ok");
     loadMembers();
   } catch (err) { toast("لم يُحفظ: " + err.message, "bad"); }
@@ -1268,7 +1297,7 @@ async function searchPayMembers(q) {
       row.appendChild(av);
       const who = el("div", "who");
       who.appendChild(el("span", "name", m.full_name));
-      who.appendChild(el("span", "meta", m.phone + " · " + m.member_no));
+      who.appendChild(el("span", "meta", (m.name_en ? m.name_en + " · " : "") + m.phone + " · " + m.member_no));
       row.appendChild(who);
       row.appendChild(el("span", "pill off", "تحصيل"));
       row.onclick = () => openPayMember(m);
@@ -1497,6 +1526,42 @@ document.addEventListener("DOMContentLoaded", () => {
   if ($("#pay-plan-btn")) $("#pay-plan-btn").addEventListener("click", makePlan);
   if ($("#receipt-close")) $("#receipt-close").addEventListener("click", () => $("#receipt").classList.add("hidden"));
   if ($("#receipt-print")) $("#receipt-print").addEventListener("click", () => window.print());
+});
+
+// ==================== تعديل العضو ====================
+let EDIT_MEMBER = null;
+
+function openMemberEdit(m) {
+  EDIT_MEMBER = m;
+  $("#me-sub").textContent = m.member_no + " · " + m.barcode_value;
+  $("#me-name").value = m.full_name || "";
+  $("#me-name-en").value = m.name_en || "";
+  $("#me-phone").value = m.phone || "";
+  $("#member-edit").classList.remove("hidden");
+  setTimeout(() => $("#me-name").focus(), 60);
+}
+
+async function saveMemberEdit(e) {
+  e.preventDefault();
+  if (!EDIT_MEMBER) return;
+  const name = $("#me-name").value.trim();
+  const nameEn = $("#me-name-en").value.trim();
+  const phone = $("#me-phone").value.trim();
+  if (!name || !phone) { toast("الاسم والموبايل مطلوبين", "bad"); return; }
+  try {
+    await api("members?id=eq." + EDIT_MEMBER.id, {
+      method: "PATCH",
+      body: { full_name: name, name_en: nameEn || null, search_name: normalizeAr(name), phone }
+    });
+    $("#member-edit").classList.add("hidden");
+    toast("تم تحديث بيانات العضو", "ok");
+    loadMembers($("#m-search").value.trim());
+  } catch (err) { toast("لم يتم الحفظ: " + err.message, "bad"); }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  if ($("#member-edit-form")) $("#member-edit-form").addEventListener("submit", saveMemberEdit);
+  if ($("#me-cancel")) $("#me-cancel").addEventListener("click", () => $("#member-edit").classList.add("hidden"));
 });
 
 </script>
