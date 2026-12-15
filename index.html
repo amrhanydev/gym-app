@@ -483,6 +483,19 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
   .receipt { box-shadow: none; border: 1px solid #ddd; max-width: none; animation: none; }
 }
 
+/* تنبيه داخل الشاشة */
+.notice {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; border-radius: var(--r-md);
+  background: var(--warn-bg); border: 1px solid #FDE68A; color: var(--warn);
+  margin-bottom: 14px;
+}
+.notice-ico { width: 20px; height: 20px; flex: none; }
+.notice-body { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.notice-body strong { font-size: 13.5px; }
+.notice-body span { font-size: 12.5px; color: var(--ink-2); }
+.notice .btn { width: auto; }
+
 </style>
 </head>
 <body>
@@ -612,8 +625,16 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
         <input id="sub-member" type="hidden">
         <div class="picked" id="sub-member-chip">اختار عضو من شاشة الأعضاء الأول</div>
         <div class="grid2">
-          <label>النوع<select id="sub-plan" required></select></label>
+          <label id="sub-plan-wrap">النوع<select id="sub-plan" required></select></label>
           <label>البداية<output id="sub-start-note" class="static">تبدأ الآن — وقت الضغط على الزر</output></label>
+        </div>
+        <div id="sub-plan-empty" class="notice hidden">
+          <svg class="notice-ico"><use href="#i-tag"></use></svg>
+          <div class="notice-body">
+            <strong>مفيش أنواع اشتراك لسه</strong>
+            <span>لازم تضيف نوع واحد على الأقل (زي «شهري — ٥٠٠ جنيه») قبل ما تسجّل اشتراك.</span>
+          </div>
+          <button class="btn ghost sm" type="button" id="go-plans">أضف نوع</button>
         </div>
         <button class="btn primary" type="submit">إنشاء الاشتراك</button>
       </form>
@@ -1033,6 +1054,18 @@ async function prepareSub() {
   const sel = $("#sub-plan");
   sel.innerHTML = "";
   const plans = await api("membership_plans?select=id,name,kind,price,session_count&gym_id=eq." + S.gym + "&is_active=eq.true&order=sort_order");
+  const empty = $("#sub-plan-empty");
+  const wrap = $("#sub-plan-wrap");
+  if (!plans.length) {
+    if (wrap) wrap.classList.add("hidden");
+    if (empty) empty.classList.remove("hidden");
+    return;
+  }
+  if (wrap) wrap.classList.remove("hidden");
+  if (empty) empty.classList.add("hidden");
+  const ph = el("option", null, "اختر النوع");
+  ph.value = "";
+  sel.appendChild(ph);
   plans.forEach((p) => { const o = el("option", null, p.name + " — " + (p.price / 100) + " ج"); o.value = p.id; o.dataset.p = JSON.stringify(p); sel.appendChild(o); });
 }
 
@@ -1041,7 +1074,7 @@ async function createSub(e) {
   const memberId = $("#sub-member").value.trim();
   const planId = $("#sub-plan").value;
   if (!memberId) return toast("اختار عضو من شاشة الأعضاء الأول", "bad");
-  if (!planId) return toast("اختر نوع الاشتراك", "bad");
+  if (!planId) return toast("اختر نوع الاشتراك الأول", "bad");
   const plan = JSON.parse($("#sub-plan").selectedOptions[0].dataset.p);
   const end = new Date();
   if (plan.kind === "monthly") end.setMonth(end.getMonth() + 1); else end.setDate(end.getDate() + 90);
@@ -1201,6 +1234,8 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#att-form").addEventListener("submit", (e) => { e.preventDefault(); checkIn($("#att-code").value.trim()); $("#att-code").value = ""; });
   $("#m-search").addEventListener("input", (e) => loadMembers(e.target.value.trim()));
   $("#p-kind").addEventListener("change", (e) => { $("#p-sessions-wrap").classList.toggle("hidden", e.target.value !== "sessions"); });
+  const gp = $("#go-plans");
+  if (gp) gp.onclick = () => show("plans");
   document.querySelectorAll(".js-logout").forEach((b) => { b.onclick = () => { localStorage.removeItem("gym_session"); location.reload(); }; });
   boot();
 });
