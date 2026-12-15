@@ -512,6 +512,25 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
 .calc-row.total { border-top: 1px dashed var(--line); margin-top: 6px; padding-top: 10px; font-size: 15px; color: var(--ink); }
 .calc-row.total strong { color: var(--brand-700); font-size: 17px; }
 
+/* اختيار نوع الاشتراك */
+.plan-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.plan-opt { position: relative; margin: 0; cursor: pointer; }
+.plan-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.plan-opt-body {
+  display: flex; flex-direction: column; gap: 3px; padding: 14px 12px;
+  border: 1.5px solid var(--line); border-radius: var(--r-md); background: #fff;
+  transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
+}
+.plan-opt-body strong { font-size: 14px; }
+.plan-opt-body em { font-style: normal; font-size: 12.5px; color: var(--muted); }
+.plan-opt input:checked + .plan-opt-body {
+  border-color: var(--brand-500); background: var(--brand-50);
+  box-shadow: 0 0 0 3px rgba(99,102,241,.14);
+}
+.plan-opt input:checked + .plan-opt-body em { color: var(--brand-700); font-weight: 600; }
+.ok-note { background: var(--ok-bg); border-color: #A7F3D0; color: var(--ok); }
+.ok-note .notice-body span { color: var(--ink-2); }
+
 </style>
 </head>
 <body>
@@ -529,6 +548,7 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 8.5v4.5M12 16.4v.1" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M10.3 4.6 3.5 17a2 2 0 0 0 1.75 3h13.5a2 2 0 0 0 1.75-3L13.7 4.6a2 2 0 0 0-3.4 0Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
   <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M3 10h18M16.5 14.5h1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
   <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 13h4l1.5 3h5L16 13h4M4 13l2.2-6.6A2 2 0 0 1 8.1 5h7.8a2 2 0 0 1 1.9 1.4L20 13v3.5A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5V13Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
 </defs></svg>
 
@@ -571,7 +591,7 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
       <button data-view="subs"><svg><use href="#i-card"></use></svg><span>اشتراك</span></button>
       <button data-view="attendance"><svg><use href="#i-scan"></use></svg><span>حضور</span></button>
       <button data-view="payments"><svg><use href="#i-wallet"></use></svg><span>مدفوعات</span></button>
-      <button data-view="plans"><svg><use href="#i-tag"></use></svg><span>الأنواع</span></button>
+      <button data-view="settings"><svg><use href="#i-gear"></use></svg><span>الإعدادات</span></button>
     </nav>
     <div class="rail-foot">
       <div class="user-chip">
@@ -642,23 +662,24 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
         <h2><svg class="h-ico"><use href="#i-card"></use></svg> اشتراك جديد</h2>
         <input id="sub-member" type="hidden">
         <div class="picked" id="sub-member-chip">اختار عضو من شاشة الأعضاء الأول</div>
-        <div class="grid2">
-          <label id="sub-plan-wrap">النوع<select id="sub-plan" required></select></label>
-          <label>البداية<output id="sub-start-note" class="static">تبدأ الآن — وقت الضغط على الزر</output></label>
+        <div class="plan-choice" id="sub-kind-choice">
+          <label class="plan-opt">
+            <input type="radio" name="sub-kind" value="monthly" checked>
+            <span class="plan-opt-body"><strong>اشتراك شهري</strong><em id="opt-monthly">—</em></span>
+          </label>
+          <label class="plan-opt">
+            <input type="radio" name="sub-kind" value="sessions">
+            <span class="plan-opt-body"><strong>اشتراك بالحصص</strong><em id="opt-session">—</em></span>
+          </label>
         </div>
+        <label id="sess-wrap" class="hidden">عدد الحصص<input id="sub-sessions" type="number" min="1" step="1" value="12" inputmode="numeric"></label>
+        <p class="muted small">البداية: تبدأ الآن — وقت الضغط على الزر.</p>
         <div id="sub-calc" class="calc hidden">
           <div class="calc-row"><span>سعر النوع</span><strong id="calc-price">—</strong></div>
           <div class="calc-row"><span>خصم %</span><input id="sub-disc" type="number" min="0" max="100" step="1" value="0" inputmode="numeric"></div>
           <div class="calc-row total"><span>الإجمالي المطلوب</span><strong id="calc-total">—</strong></div>
         </div>
-        <div id="sub-plan-empty" class="notice hidden">
-          <svg class="notice-ico"><use href="#i-tag"></use></svg>
-          <div class="notice-body">
-            <strong>مفيش أنواع اشتراك لسه</strong>
-            <span>لازم تضيف نوع واحد على الأقل (زي «شهري — ٥٠٠ جنيه») قبل ما تسجّل اشتراك.</span>
-          </div>
-          <button class="btn ghost sm" type="button" id="go-plans">أضف نوع</button>
-        </div>
+        
         <button class="btn primary" type="submit">إنشاء الاشتراك</button>
       </form>
     </section>
@@ -740,28 +761,47 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
       </div>
     </section>
 
-    <!-- الأنواع -->
-    <section id="view-plans" class="view hidden">
-      <div class="panel">
-        <div class="list-head"><span>النوع</span><span>التفاصيل</span><span>السعر</span><span></span></div>
-        <div id="plans-list" class="list"></div>
-      </div>
-      <form id="add-plan" class="card form-card">
-        <h2><svg class="h-ico"><use href="#i-tag"></use></svg> نوع اشتراك</h2>
+    <!-- الإعدادات -->
+    <section id="view-settings" class="view hidden">
+      <form class="card form-card" id="prices-form">
+        <h2><svg class="h-ico"><use href="#i-tag"></use></svg> أسعار الاشتراكات</h2>
+        <p class="muted small">نوعين بس: شهري، وبالحصص. غيّر السعر واحفظ — مفيش أنواع تانية تتعمل.</p>
         <div class="grid2">
-          <label>الاسم<input id="p-name" required></label>
-          <label>النوع
-            <select id="p-kind">
-              <option value="monthly">شهري</option>
-              <option value="sessions">عدد حصص</option>
-            </select>
-          </label>
-          <label id="p-sessions-wrap" class="hidden">عدد الحصص<input id="p-sessions" type="number" min="1"></label>
-          <label>السعر بالجنيه<input id="p-price" type="number" step="0.5" min="0" required></label>
+          <label>سعر الاشتراك الشهري (جنيه)<input id="set-monthly" type="number" step="0.5" min="0" required></label>
+          <label>سعر الحصة الواحدة (جنيه)<input id="set-session" type="number" step="0.5" min="0" required></label>
         </div>
-        <button class="btn primary" type="submit">حفظ النوع</button>
+        <button class="btn primary" type="submit">حفظ الأسعار</button>
+        <p class="err" id="prices-msg"></p>
       </form>
+
+      <form class="card form-card" id="profile-form">
+        <h2><svg class="h-ico"><use href="#i-users"></use></svg> بياناتي</h2>
+        <label>اسم صاحب الحساب<input id="set-name" required></label>
+        <p class="muted small">ده اسمك إنت. اسم الجيم والشعار بتوعك كمالك النظام ومتقفلين — مفيش حد يقدر يغيّرهم.</p>
+        <button class="btn primary" type="submit">حفظ الاسم</button>
+        <p class="err" id="profile-msg"></p>
+      </form>
+
+      <form class="card form-card" id="pass-form">
+        <h2><svg class="h-ico"><use href="#i-gear"></use></svg> كلمة السر</h2>
+        <div class="grid2">
+          <label>كلمة السر الجديدة<input id="set-pass" type="password" minlength="8" required autocomplete="new-password"></label>
+          <label>تأكيد كلمة السر<input id="set-pass2" type="password" minlength="8" required autocomplete="new-password"></label>
+        </div>
+        <button class="btn primary" type="submit">تغيير كلمة السر</button>
+        <p class="err" id="pass-msg"></p>
+      </form>
+
+      <div class="card form-card">
+        <h2><svg class="h-ico"><use href="#i-users"></use></svg> الصلاحيات</h2>
+        <div class="notice ok-note">
+          <svg class="notice-ico"><use href="#i-check"></use></svg>
+          <div class="notice-body"><strong>إنت المالك</strong><span>عندك كل الصلاحيات، ومفيش حاجة مخفية عنك.</span></div>
+        </div>
+        <div id="staff-list"></div>
+      </div>
     </section>
+
   </main>
 </div>
 
@@ -901,7 +941,7 @@ const VIEWS = {
   subs: ["اشتراك", "تسجيل اشتراك جديد لعضو"],
   attendance: ["حضور", "تسجيل دخول الأعضاء بالباركود"],
   payments: ["مدفوعات", "تحصيل الاشتراكات وإصدار الإيصالات"],
-  plans: ["الأنواع", "أنواع الاشتراكات وأسعارها"]
+  settings: ["الإعدادات", "الأسعار وبياناتك وكلمة السر"]
 };
 
 function show(view) {
@@ -911,7 +951,7 @@ function show(view) {
   const meta = VIEWS[view];
   if (meta) { $("#view-title").textContent = meta[0]; $("#view-sub").textContent = meta[1]; }
   if (view === "members") { loadMembers(); loadStats(); }
-  if (view === "plans") loadPlans();
+  if (view === "settings") loadSettings();
   if (view === "subs") prepareSub();
   if (view === "attendance") prepareAttendance();
   if (view === "payments") { loadPayments(); setPayPanel(false); }
@@ -953,6 +993,7 @@ async function loadProfile() {
   const nm = rows[0].full_name || "";
   const ini = nm.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("") || "م";
   $("#who").textContent = nm;
+  await ensurePlans();
   if ($("#who-2")) $("#who-2").textContent = (S.user && S.user.email) || nm;
   document.querySelectorAll("#user-avatar, #user-avatar-2").forEach((e) => { e.textContent = ini; });
 }
@@ -1057,67 +1098,66 @@ async function addMember(e) {
 }
 
 // ---------- أنواع الاشتراك ----------
-async function loadPlans() {
-  const box = $("#plans-list");
-  box.innerHTML = "";
-  try {
-    const rows = await api("membership_plans?select=*&gym_id=eq." + S.gym + "&deleted_at=is.null&order=sort_order");
-    if (!rows.length) { box.appendChild(emptyState("مفيش أنواع اشتراك", "أضف نوع من الفورم اللي تحت عشان تقدر تسجل اشتراكات.")); return; }
-    rows.forEach((p) => {
-      const row = el("div", "row");
-      row.appendChild(el("span", "avatar", p.kind === "sessions" ? "ح" : "ش"));
-      const who = el("div", "who");
-      who.appendChild(el("span", "name", p.name));
-      who.appendChild(el("span", "meta", p.kind === "sessions" ? (p.session_count + " حصة") : (p.duration_days + " يوم")));
-      row.appendChild(who);
-      row.appendChild(el("span", "price", (p.price / 100).toLocaleString("en-US") + " ج"));
-      box.appendChild(row);
-    });
-  } catch (e) { box.appendChild(emptyState("تعذر تحميل الأنواع", e.message)); }
-}
-async function addPlan(e) {
-  e.preventDefault();
-  const name = $("#p-name").value.trim();
-  const kind = $("#p-kind").value;
-  const price = Math.round(parseFloat($("#p-price").value || "0") * 100);
-  const sessions = kind === "sessions" ? parseInt($("#p-sessions").value || "0", 10) : null;
-  if (!name || !price) return toast("الاسم والسعر مطلوبان", "bad");
-  if (kind === "sessions" && !sessions) return toast("عدد الحصص مطلوب", "bad");
-  try {
-    await api("membership_plans", { method: "POST", body: [{ id: newId(), gym_id: S.gym, name, kind, price, session_count: sessions, duration_days: kind === "monthly" ? 30 : 90, is_active: true }] });
-    toast("تم حفظ النوع", "ok");
-    $("#p-name").value = ""; $("#p-price").value = "";
-    loadPlans();
-  } catch (err) { toast("لم يُحفظ: " + err.message, "bad"); }
-}
 
 // ---------- إنشاء اشتراك ----------
+const PLAN_DEFAULTS = { monthly: 50000, sessions: 5000 };
+
+async function ensurePlans() {
+  try {
+    let plans = await api("membership_plans?select=id,name,kind,price&gym_id=eq." + S.gym + "&deleted_at=is.null&order=created_at");
+    const has = (k) => plans.find((p) => p.kind === k);
+    const make = [];
+    if (!has("monthly")) make.push({ id: newId(), gym_id: S.gym, name: "اشتراك شهري", kind: "monthly", price: PLAN_DEFAULTS.monthly, session_count: null, duration_days: 30, is_active: true });
+    if (!has("sessions")) make.push({ id: newId(), gym_id: S.gym, name: "اشتراك بالحصص", kind: "sessions", price: PLAN_DEFAULTS.sessions, session_count: null, duration_days: 90, is_active: true });
+    if (make.length) {
+      await api("membership_plans", { method: "POST", body: make });
+      plans = await api("membership_plans?select=id,name,kind,price&gym_id=eq." + S.gym + "&deleted_at=is.null&order=created_at");
+    }
+    S.plans = plans;
+  } catch (e) { S.plans = S.plans || []; }
+  return S.plans || [];
+}
+
 async function prepareSub() {
-  const sel = $("#sub-plan");
-  sel.innerHTML = "";
-  const plans = await api("membership_plans?select=id,name,kind,price,session_count&gym_id=eq." + S.gym + "&is_active=eq.true&order=sort_order");
-  const empty = $("#sub-plan-empty");
-  const wrap = $("#sub-plan-wrap");
-  if (!plans.length) {
-    if (wrap) wrap.classList.add("hidden");
-    if (empty) empty.classList.remove("hidden");
-    return;
-  }
-  if (wrap) wrap.classList.remove("hidden");
-  if (empty) empty.classList.add("hidden");
-  const ph = el("option", null, "اختر النوع");
-  ph.value = "";
-  sel.appendChild(ph);
-  updateSubCalc();
-  plans.forEach((p) => { const o = el("option", null, p.name + " — " + (p.price / 100) + " ج"); o.value = p.id; o.dataset.p = JSON.stringify(p); sel.appendChild(o); });
+  const plans = await ensurePlans();
+  const m = plans.find((p) => p.kind === "monthly");
+  const sp = plans.find((p) => p.kind === "sessions");
+  if ($("#opt-monthly")) $("#opt-monthly").textContent = m ? egp(m.price) : "—";
+  if ($("#opt-session")) $("#opt-session").textContent = sp ? egp(sp.price) + " / الحصة" : "—";
+  document.querySelectorAll('input[name="sub-kind"]').forEach((r) => { r.checked = r.value === "monthly"; });
   updateSubCalc();
 }
 
-// حساب الإجمالي قبل الحفظ + خصم بالنسبة المئوية
-function subPlan() {
-  const sel = $("#sub-plan");
-  if (!sel || !sel.selectedOptions.length || !sel.selectedOptions[0].dataset.p) return null;
-  return JSON.parse(sel.selectedOptions[0].dataset.p);
+function subChoice() {
+  const r = document.querySelector('input[name="sub-kind"]:checked');
+  const kind = r ? r.value : "monthly";
+  const plan = (S.plans || []).find((p) => p.kind === kind);
+  return { kind, plan };
+}
+
+function subDiscountPct() {
+  return Math.min(100, Math.max(0, parseFloat(($("#sub-disc") && $("#sub-disc").value) || "0")));
+}
+
+function updateSubCalc() {
+  const box = $("#sub-calc");
+  if (!box) return;
+  const { kind, plan } = subChoice();
+  const sessWrap = $("#sess-wrap");
+  if (sessWrap) sessWrap.classList.toggle("hidden", kind !== "sessions");
+  if (!plan) { box.classList.add("hidden"); return; }
+  box.classList.remove("hidden");
+  let base;
+  if (kind === "sessions") {
+    const n = Math.max(1, parseInt(($("#sub-sessions") && $("#sub-sessions").value) || "1", 10));
+    base = (plan.price || 0) * n;
+    $("#calc-price").textContent = egp(plan.price) + " × " + n + " حصة = " + egp(base);
+  } else {
+    base = plan.price || 0;
+    $("#calc-price").textContent = egp(base);
+  }
+  const disc = Math.round(base * subDiscountPct() / 100);
+  $("#calc-total").textContent = egp(base - disc) + (disc > 0 ? " (خصم " + egp(disc) + ")" : "");
 }
 
 function updateSubCalc() {
@@ -1137,21 +1177,24 @@ function updateSubCalc() {
 async function createSub(e) {
   e.preventDefault();
   const memberId = $("#sub-member").value.trim();
-  const planId = $("#sub-plan").value;
   if (!memberId) return toast("اختار عضو من شاشة الأعضاء الأول", "bad");
-  if (!planId) return toast("اختر نوع الاشتراك الأول", "bad");
-  const plan = subPlan();
-  if (!plan) return toast("اختر نوع الاشتراك الأول", "bad");
-  const pct = Math.min(100, Math.max(0, parseFloat(($("#sub-disc") && $("#sub-disc").value) || "0")));
-  const disc = Math.round((plan.price || 0) * pct / 100);
+  const { kind, plan } = subChoice();
+  if (!plan) return toast("الأسعار مش متظبطة — افتح الإعدادات", "bad");
+  let count = null;
+  let base = plan.price || 0;
+  if (kind === "sessions") {
+    count = Math.max(1, parseInt(($("#sub-sessions") && $("#sub-sessions").value) || "1", 10));
+    base = base * count;
+  }
+  const disc = Math.round(base * subDiscountPct() / 100);
   const end = new Date();
-  if (plan.kind === "monthly") end.setMonth(end.getMonth() + 1); else end.setDate(end.getDate() + 90);
+  if (kind === "monthly") end.setMonth(end.getMonth() + 1); else end.setDate(end.getDate() + 90);
   const endStr = end.getFullYear() + "-" + pad(end.getMonth() + 1, 2) + "-" + pad(end.getDate(), 2);
   const body = [{
-    id: newId(), gym_id: S.gym, member_id: memberId, plan_id: planId, kind: plan.kind,
+    id: newId(), gym_id: S.gym, member_id: memberId, plan_id: plan.id, kind,
     start_date: localToday(), end_date: endStr,
-    sessions_total: plan.kind === "sessions" ? plan.session_count : null,
-    price: plan.price, discount: disc, total_due: plan.price - disc, status: "active"
+    sessions_total: kind === "sessions" ? count : null,
+    price: base, discount: disc, total_due: base - disc, status: "active"
   }];
   try {
     await api("subscriptions", { method: "POST", body });
@@ -1160,8 +1203,7 @@ async function createSub(e) {
     markPicked(null);
     loadStats();
   } catch (err) { toast("لم يُنشأ: " + err.message, "bad"); }
-}
-// ---------- الحضور ----------
+}// ---------- الحضور ----------
 async function prepareAttendance() {
   const out = $("#att-result");
   out.className = "result";
@@ -1297,15 +1339,10 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   document.querySelectorAll("nav button").forEach((b) => b.onclick = () => show(b.dataset.view));
   $("#add-member").addEventListener("submit", addMember);
-  $("#add-plan").addEventListener("submit", addPlan);
   $("#sub-form").addEventListener("submit", createSub);
   $("#att-form").addEventListener("submit", (e) => { e.preventDefault(); checkIn($("#att-code").value.trim()); $("#att-code").value = ""; });
   $("#m-search").addEventListener("input", (e) => loadMembers(e.target.value.trim()));
-  $("#p-kind").addEventListener("change", (e) => { $("#p-sessions-wrap").classList.toggle("hidden", e.target.value !== "sessions"); });
-  $("#sub-plan").addEventListener("change", updateSubCalc);
   $("#sub-disc").addEventListener("input", updateSubCalc);
-  const gp = $("#go-plans");
-  if (gp) gp.onclick = () => show("plans");
   document.querySelectorAll(".js-logout").forEach((b) => { b.onclick = () => { localStorage.removeItem("gym_session"); location.reload(); }; });
   boot();
 });
@@ -1603,6 +1640,105 @@ async function saveMemberEdit(e) {
 document.addEventListener("DOMContentLoaded", () => {
   if ($("#member-edit-form")) $("#member-edit-form").addEventListener("submit", saveMemberEdit);
   if ($("#me-cancel")) $("#me-cancel").addEventListener("click", () => $("#member-edit").classList.add("hidden"));
+});
+
+// ==================== الإعدادات ====================
+async function loadSettings() {
+  const plans = await ensurePlans();
+  const m = plans.find((p) => p.kind === "monthly");
+  const sp = plans.find((p) => p.kind === "sessions");
+  if (m) $("#set-monthly").value = (m.price / 100);
+  if (sp) $("#set-session").value = (sp.price / 100);
+  if (S.profile) $("#set-name").value = S.profile.full_name || "";
+  ["#prices-msg", "#profile-msg", "#pass-msg"].forEach((sel) => { const e = $(sel); if (e) e.textContent = ""; });
+  loadStaff();
+}
+
+async function savePrices(e) {
+  e.preventDefault();
+  const monthly = Math.round(parseFloat($("#set-monthly").value || "0") * 100);
+  const perSession = Math.round(parseFloat($("#set-session").value || "0") * 100);
+  $("#prices-msg").textContent = "";
+  try {
+    const plans = await ensurePlans();
+    const pm = plans.find((p) => p.kind === "monthly");
+    const ps = plans.find((p) => p.kind === "sessions");
+    if (pm) await api("membership_plans?id=eq." + pm.id, { method: "PATCH", body: { price: monthly } });
+    if (ps) await api("membership_plans?id=eq." + ps.id, { method: "PATCH", body: { price: perSession } });
+    S.plans = null;
+    await ensurePlans();
+    $("#prices-msg").textContent = "تم حفظ الأسعار";
+  } catch (err) { $("#prices-msg").textContent = "لم يتم الحفظ: " + err.message; }
+}
+
+async function saveProfileName(e) {
+  e.preventDefault();
+  const name = $("#set-name").value.trim();
+  if (!name) return;
+  $("#profile-msg").textContent = "";
+  try {
+    await api("profiles?id=eq." + S.profile.id, { method: "PATCH", body: { full_name: name } });
+    S.profile.full_name = name;
+    $("#who").textContent = name;
+    $("#profile-msg").textContent = "تم حفظ الاسم";
+  } catch (err) { $("#profile-msg").textContent = "لم يتم الحفظ: " + err.message; }
+}
+
+async function changePassword(e) {
+  e.preventDefault();
+  const a = $("#set-pass").value;
+  const b = $("#set-pass2").value;
+  if (a.length < 8) { $("#pass-msg").textContent = "كلمة السر لازم ٨ حروف على الأقل"; return; }
+  if (a !== b) { $("#pass-msg").textContent = "كلمتين السر مش متطابقين"; return; }
+  $("#pass-msg").textContent = "جارٍ التغيير…";
+  try {
+    const r = await fetch(SUPABASE_URL + "/auth/v1/user", {
+      method: "PUT",
+      headers: { apikey: API_KEY, Authorization: "Bearer " + S.token, "Content-Type": "application/json" },
+      body: JSON.stringify({ password: a })
+    });
+    if (r.ok) {
+      $("#pass-msg").textContent = "تم تغيير كلمة السر";
+      $("#set-pass").value = ""; $("#set-pass2").value = "";
+    } else {
+      const j = await r.json().catch(() => ({}));
+      $("#pass-msg").textContent = "لم يتم التغيير: " + (j.msg || j.error_description || r.status);
+    }
+  } catch (err) { $("#pass-msg").textContent = "لم يتم التغيير: " + err.message; }
+}
+
+const ROLE_AR = { owner: "مالك", admin: "مدير", receptionist: "استقبال", trainer: "مدرب" };
+
+async function loadStaff() {
+  const box = $("#staff-list");
+  if (!box) return;
+  box.innerHTML = "";
+  try {
+    const rows = await api("profiles?select=id,full_name,role&gym_id=eq." + S.gym + "&id=neq." + S.profile.id);
+    if (!rows.length) {
+      box.appendChild(emptyState("مفيش موظفين لسه", "لما تضيف موظف هتقدر تحدد صلاحياته من هنا، وإنت كمالك عندك كل حاجة."));
+      return;
+    }
+    rows.forEach((p) => {
+      const row = el("div", "row");
+      const av = el("span", "avatar", initialsOf(p.full_name));
+      av.style.background = avatarColor(p.full_name);
+      row.appendChild(av);
+      const who = el("div", "who");
+      who.appendChild(el("span", "name", p.full_name));
+      who.appendChild(el("span", "meta", ROLE_AR[p.role] || p.role));
+      row.appendChild(who);
+      box.appendChild(row);
+    });
+  } catch (e) { box.appendChild(emptyState("تعذر تحميل الموظفين", e.message)); }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  if ($("#prices-form")) $("#prices-form").addEventListener("submit", savePrices);
+  if ($("#profile-form")) $("#profile-form").addEventListener("submit", saveProfileName);
+  if ($("#pass-form")) $("#pass-form").addEventListener("submit", changePassword);
+  document.querySelectorAll('input[name="sub-kind"]').forEach((r) => r.addEventListener("change", updateSubCalc));
+  if ($("#sub-sessions")) $("#sub-sessions").addEventListener("input", updateSubCalc);
 });
 
 </script>
