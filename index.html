@@ -1302,6 +1302,8 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#att-form").addEventListener("submit", (e) => { e.preventDefault(); checkIn($("#att-code").value.trim()); $("#att-code").value = ""; });
   $("#m-search").addEventListener("input", (e) => loadMembers(e.target.value.trim()));
   $("#p-kind").addEventListener("change", (e) => { $("#p-sessions-wrap").classList.toggle("hidden", e.target.value !== "sessions"); });
+  $("#sub-plan").addEventListener("change", updateSubCalc);
+  $("#sub-disc").addEventListener("input", updateSubCalc);
   const gp = $("#go-plans");
   if (gp) gp.onclick = () => show("plans");
   document.querySelectorAll(".js-logout").forEach((b) => { b.onclick = () => { localStorage.removeItem("gym_session"); location.reload(); }; });
