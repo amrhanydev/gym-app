@@ -109,6 +109,71 @@ header button.ghost { background: transparent; color: #fff; border-color: #47618
 .toast.ok { background: var(--ok); }
 .toast.bad { background: var(--bad); }
 
+
+/* ===== شاشات متوسطة ===== */
+@media (min-width: 700px) {
+  .card { max-width: 560px; }
+  #view-subs .card, #view-plans .card, #view-members .card { max-width: 620px; }
+}
+
+/* ===== شاشات واسعة: الكمبيوتر ===== */
+@media (min-width: 900px) {
+  body { font-size: 15px; }
+
+  #app {
+    display: grid;
+    grid-template-columns: 230px 1fr;
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "head head" "nav main";
+    min-height: 100vh;
+  }
+  header { grid-area: head; padding: 14px 26px; }
+  main { grid-area: main; max-width: 1100px; width: auto; margin: 0; padding: 22px 26px 40px; }
+  nav {
+    grid-area: nav; position: static; inset-inline: auto; bottom: auto;
+    flex-direction: column; align-items: stretch; align-self: start;
+    margin: 22px 22px 0 0; padding: 8px; border: 1px solid var(--line);
+    border-radius: 14px; background: #fff;
+  }
+  nav button { text-align: right; padding: 13px 14px; font-size: 15px; }
+  nav button.active { background: #EDF1F8; }
+
+  /* الأعضاء كجدول */
+  .list-head {
+    display: grid; grid-template-columns: 1.6fr 1.2fr 1.6fr 110px; gap: 12px;
+    padding: 0 14px 8px; color: var(--muted); font-size: 13px;
+  }
+  .row {
+    display: grid; grid-template-columns: 1.6fr 1.2fr 1.6fr 110px;
+    gap: 12px; align-items: center; padding: 12px 14px;
+  }
+  .row .name { flex: none; }
+  .row .meta { text-align: right; }
+  .row .member-barcode { color: var(--muted); font-size: 13px; font-family: "Courier New", monospace; }
+  .row button.ghost { justify-self: end; }
+
+  /* النماذج في عمودين */
+  #app .card {
+    max-width: none; display: grid; grid-template-columns: 1fr 1fr;
+    gap: 0 18px; align-items: end; padding: 18px 20px;
+  }
+  #app .card h2, #app .card button.primary, #app .card .err { grid-column: 1 / -1; }
+  #app .card label { margin-bottom: 14px; }
+
+  /* شاشة الدخول جانب بعض */
+  #login { display: flex; gap: 26px; align-items: flex-start; justify-content: center; padding-top: 8vh; }
+  #login .login { max-width: 400px; width: 400px; }
+
+  .result { font-size: 19px; }
+}
+
+/* ===== شاشات صغيرة جداً ===== */
+@media (max-width: 360px) {
+  header { padding: 10px 12px; }
+  main { padding: 10px 10px 78px; }
+  nav button { font-size: 12.5px; }
+}
+
 </style>
 </head>
 <body>
@@ -149,6 +214,7 @@ header button.ghost { background: transparent; color: #fff; border-color: #47618
     <!-- الأعضاء -->
     <section id="view-members" class="view">
       <input id="m-search" class="search" placeholder="ابحث بالاسم أو الموبايل أو الباركود">
+      <div class="list-head"><span>الاسم</span><span>الموبايل والرقم</span><span>الباركود</span><span></span></div>
       <div id="members-list" class="list"></div>
       <form id="add-member" class="card">
         <h2>عضو جديد</h2>
@@ -284,11 +350,14 @@ function deviceCode() {
   if (!c) { c = "A"; localStorage.setItem("gym_device", c); }
   return c;
 }
-function nextNumber(kind, prefix) {
-  const key = "seq_" + kind;
-  const n = parseInt(localStorage.getItem(key) || "0", 10) + 1;
-  localStorage.setItem(key, String(n));
-  return prefix + "-" + deviceCode() + "-" + pad(n, 6);
+// يقترح رقماً بدون استهلاكه؛ لا يُحفظ العدّاد إلا بعد نجاح الحفظ
+function peekNumber(kind, prefix) {
+  const n = parseInt(localStorage.getItem("seq_" + kind) || "0", 10) + 1;
+  return { n, value: prefix + "-" + deviceCode() + "-" + pad(n, 6) };
+}
+function commitNumber(kind, n) {
+  const cur = parseInt(localStorage.getItem("seq_" + kind) || "0", 10);
+  if (n > cur) localStorage.setItem("seq_" + kind, String(n));
 }
 
 
@@ -356,6 +425,7 @@ async function loadMembers(q) {
       const row = el("div", "row");
       row.appendChild(el("div", "name", m.full_name));
       row.appendChild(el("div", "meta", m.phone + " · " + m.member_no));
+      row.appendChild(el("div", "member-barcode", m.barcode_value || ""));
       const b = el("button", "ghost", "اشتراك");
       b.onclick = () => { $("#sub-member").value = m.id; show("subs"); };
       row.appendChild(b);
@@ -370,12 +440,16 @@ async function addMember(e) {
   const phone = $("#m-phone").value.trim();
   if (!name || !phone) return toast("الاسم والموبايل مطلوبان", "bad");
   const id = newId();
+  const num = peekNumber("member", "M");
+  const bar = peekNumber("barcode", "GYM");
   const body = [{
-    id, gym_id: S.gym, member_no: nextNumber("member", "M"), barcode_value: nextNumber("barcode", "GYM"),
+    id, gym_id: S.gym, member_no: num.value, barcode_value: bar.value,
     full_name: name, search_name: normalizeAr(name), phone, status: "active", joined_at: new Date().toISOString().slice(0, 10)
   }];
   try {
     await api("members", { method: "POST", body });
+    commitNumber("member", num.n);
+    commitNumber("barcode", bar.n);
     $("#m-name").value = ""; $("#m-phone").value = "";
     toast("تم إضافة العضو " + body[0].member_no, "ok");
     loadMembers();
@@ -444,6 +518,18 @@ async function createSub(e) {
 // ---------- الحضور ----------
 async function prepareAttendance() { $("#att-result").textContent = ""; }
 
+async function logAttendance(member, subscription, status, reason) {
+  const today = new Date().toISOString().slice(0, 10);
+  const row = {
+    id: newId(), gym_id: S.gym, member_id: member.id,
+    subscription_id: subscription ? subscription.id : null,
+    check_in_at: new Date().toISOString(), local_date: today,
+    method: "manual", status, staff_id: S.profile.id
+  };
+  if (reason) row.deny_reason = reason;
+  return api("attendance", { method: "POST", body: [row] });
+}
+
 async function checkIn(code) {
   const out = $("#att-result");
   out.textContent = "جارٍ الفحص…";
@@ -452,17 +538,41 @@ async function checkIn(code) {
     if (!m.length) { out.textContent = "لا يوجد عضو بهذا الباركود"; return; }
     const member = m[0];
     const subs = await api("subscriptions?select=id,kind,end_date,sessions_total,status&member_id=eq." + member.id + "&status=eq.active&order=start_date.desc&limit=1");
-    if (!subs.length) { out.textContent = member.full_name + ": لا يوجد اشتراك"; return; }
-    const s = subs[0];
     const today = new Date().toISOString().slice(0, 10);
+    if (!subs.length) {
+      out.textContent = member.full_name + ": لا يوجد اشتراك";
+      await logAttendance(member, null, "denied", "no_subscription");
+      return;
+    }
+    const s = subs[0];
     const used = await api("attendance?select=id&subscription_id=eq." + s.id + "&status=eq.allowed");
     const left = s.kind === "sessions" ? (s.sessions_total || 0) - used.length : null;
-    if (s.end_date < today) { out.textContent = member.full_name + ": الاشتراك انتهى في " + s.end_date; return; }
-    if (left !== null && left <= 0) { out.textContent = member.full_name + ": انتهت حصصه"; return; }
-    await api("attendance", { method: "POST", body: [{ id: newId(), gym_id: S.gym, member_id: member.id, subscription_id: s.id, check_in_at: new Date().toISOString(), local_date: today, method: "manual", status: "allowed", staff_id: S.profile.id }] });
-    out.textContent = member.full_name + ": تم تسجيل الحضور" + (left !== null ? " — متبقي " + (left - 1) + " حصة" : "");
+    if (member.status === "banned") {
+      out.textContent = member.full_name + ": العضو موقوف. راجع المدير";
+      await logAttendance(member, s, "denied", "banned");
+      return;
+    }
+    if (s.end_date < today) {
+      out.textContent = member.full_name + ": الاشتراك انتهى في " + s.end_date;
+      await logAttendance(member, s, "denied", "expired");
+      return;
+    }
+    if (left !== null && left <= 0) {
+      out.textContent = member.full_name + ": انتهت حصصه";
+      await logAttendance(member, s, "denied", "no_sessions");
+      return;
+    }
+    try {
+      await logAttendance(member, s, "allowed", null);
+      out.textContent = member.full_name + ": تم تسجيل الحضور" + (left !== null ? " — متبقي " + (left - 1) + " حصة" : "");
+    } catch (e2) {
+      if (e2.message.includes("attendance_one_per_day")) {
+        out.textContent = "حضوره مسجل اليوم بالفعل";
+        try { await logAttendance(member, s, "denied", "already_today"); } catch (e3) { /* السجل مرفوض مرتين لا يهم */ }
+      } else { throw e2; }
+    }
   } catch (e) {
-    out.textContent = e.message.includes("attendance_one_per_day") ? "حضوره مسجل اليوم بالفعل" : "خطأ: " + e.message;
+    out.textContent = "خطأ: " + e.message;
   }
 }
 
