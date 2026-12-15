@@ -883,8 +883,11 @@ async function loadProfile() {
   S.profile = rows[0];
   S.gym = rows[0].gym_id;
   try {
-    const g = await api("gyms?select=brand_id,brands(gym_name)&id=eq." + S.gym);
-    S.gymName = (g[0] && g[0].brands && g[0].brands.gym_name) || "";
+    const g = await api("gyms?select=brand_id&id=eq." + S.gym);
+    if (g.length && g[0].brand_id) {
+      const b = await api("brands?select=gym_name&id=eq." + g[0].brand_id);
+      S.gymName = (b[0] && b[0].gym_name) || "";
+    }
     const bn = $("#brand-name");
     if (bn && S.gymName) bn.textContent = S.gymName;
   } catch (e) { /* اسم الجيم تحسيني */ }
