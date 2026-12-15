@@ -1019,7 +1019,7 @@ async function loadProfile() {
     S.user = await r.json();
     save();
   }
-  const rows = await api("profiles?select=id,gym_id,full_name,role&id=eq." + S.user.id);
+  const rows = await api("profiles?select=id,gym_id,full_name,role,must_change_password&id=eq." + S.user.id);
   if (!rows || !rows.length) throw new Error("لا يوجد ملف مستخدم");
   S.profile = rows[0];
   S.gym = rows[0].gym_id;
