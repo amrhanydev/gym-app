@@ -188,7 +188,7 @@ main { flex: 1; padding: 16px 14px 96px; width: 100%; max-width: 1180px; margin:
 /* ============================== التنقل ============================== */
 nav {
   position: fixed; inset-inline: 0; bottom: 0; z-index: 30;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(5, 1fr);
   background: rgba(255,255,255,.96); backdrop-filter: blur(14px);
   border-top: 1px solid var(--line);
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
@@ -420,8 +420,66 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
   .stat { padding: 10px 8px; gap: 6px; }
   .stat-ico { display: none; }
   .stat-body strong { font-size: 16px; }
-  nav button { font-size: 11px; }
+  nav button { font-size: 10.5px; }
   main { padding-inline: 10px; }
+}
+
+/* ============================== المدفوعات ============================== */
+.pay-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.pay-head h2 { font-size: 17px; }
+.pay-head p { margin: 2px 0 0; }
+
+.money { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 18px; }
+.money-cell {
+  background: #F8FAFC; border: 1px solid var(--line); border-radius: var(--r-md);
+  padding: 10px 12px; display: flex; flex-direction: column; gap: 2px;
+}
+.money-cell span { font-size: 11px; color: var(--muted); }
+.money-cell strong { font-size: 16px; font-weight: 700; letter-spacing: -.3px; }
+.money-cell.accent { background: var(--brand-50); border-color: var(--brand-100); }
+.money-cell.accent strong { color: var(--brand-700); }
+
+.plan-box { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 16px; }
+.plan-box h3 { font-size: 14px; margin-bottom: 10px; color: var(--ink-2); }
+.inst-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.inst-row {
+  display: grid; grid-template-columns: 70px 1fr auto auto; gap: 8px; align-items: center;
+  padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--r-md); font-size: 13px;
+}
+.inst-seq { font-weight: 600; }
+.inst-date { color: var(--muted); font-family: ui-monospace, monospace; font-size: 12px; }
+.inst-amt { font-weight: 700; }
+.plan-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.plan-actions label { margin-bottom: 0; flex: 1; min-width: 140px; }
+.plan-actions .btn { width: auto; }
+
+/* الإيصال */
+.receipt-overlay {
+  position: fixed; inset: 0; z-index: 80; background: rgba(15, 23, 42, .55);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; padding: 18px; backdrop-filter: blur(2px);
+}
+.receipt {
+  background: #fff; border-radius: var(--r-lg); padding: 22px; width: 100%; max-width: 420px;
+  box-shadow: var(--sh-lg); animation: rise .2s ease both;
+}
+.rc-head { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px dashed var(--line); padding-bottom: 12px; margin-bottom: 14px; }
+.rc-brand { font-weight: 700; font-size: 16px; color: var(--brand-700); }
+.rc-no { font-family: ui-monospace, monospace; font-size: 12px; color: var(--muted); }
+.rc-lines { display: flex; flex-direction: column; gap: 8px; }
+.rc-line { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; }
+.rc-k { color: var(--muted); }
+.rc-v { font-weight: 600; }
+.rc-note { margin: 12px 0 0; font-size: 12.5px; color: var(--muted); }
+.rc-foot { margin: 16px 0 0; text-align: center; font-size: 12px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 12px; }
+.receipt-actions { display: flex; gap: 10px; width: 100%; max-width: 420px; }
+.receipt-actions .btn { flex: 1; }
+
+@media print {
+  body > *:not(#receipt) { display: none !important; }
+  #receipt { position: static; inset: auto; background: #fff; padding: 0; display: block !important; backdrop-filter: none; }
+  .receipt-actions { display: none !important; }
+  .receipt { box-shadow: none; border: 1px solid #ddd; max-width: none; animation: none; }
 }
 
 </style>
@@ -482,6 +540,7 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
       <button data-view="members" class="active"><svg><use href="#i-users"></use></svg><span>الأعضاء</span></button>
       <button data-view="subs"><svg><use href="#i-card"></use></svg><span>اشتراك</span></button>
       <button data-view="attendance"><svg><use href="#i-scan"></use></svg><span>حضور</span></button>
+      <button data-view="payments"><svg><use href="#i-wallet"></use></svg><span>مدفوعات</span></button>
       <button data-view="plans"><svg><use href="#i-tag"></use></svg><span>الأنواع</span></button>
     </nav>
     <div class="rail-foot">
@@ -569,6 +628,73 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
       <div id="att-result" class="result"></div>
     </section>
 
+
+    <!-- المدفوعات -->
+    <section id="view-payments" class="view hidden">
+      <div class="toolbar">
+        <div class="search-wrap">
+          <svg class="search-ico"><use href="#i-search"></use></svg>
+          <input id="pay-search" class="search" placeholder="ابحث عن العضو بالاسم أو الموبايل أو الباركود" autocomplete="off">
+        </div>
+      </div>
+      <div id="pay-results" class="panel hidden"></div>
+
+      <div id="pay-panel" class="card form-card hidden">
+        <div class="pay-head">
+          <div>
+            <h2 id="pay-name">—</h2>
+            <p class="muted small" id="pay-sub"></p>
+          </div>
+          <span class="pill ok">تحصيل</span>
+        </div>
+        <p class="muted small" id="pay-sub-info"></p>
+
+        <div class="money">
+          <div class="money-cell"><span>الإجمالي</span><strong id="pay-total">—</strong></div>
+          <div class="money-cell"><span>المدفوع</span><strong id="pay-paid">—</strong></div>
+          <div class="money-cell accent"><span>المتبقي</span><strong id="pay-left">—</strong></div>
+        </div>
+
+        <form id="pay-form">
+          <div class="grid2">
+            <label>المبلغ بالجنيه<input id="pay-amount" type="number" step="0.5" min="0" inputmode="decimal" required></label>
+            <label>طريقة الدفع
+              <select id="pay-method">
+                <option value="cash">كاش</option>
+                <option value="wallet">محفظة إلكترونية</option>
+                <option value="bank">تحويل بنكي</option>
+                <option value="cheque">شيك</option>
+              </select>
+            </label>
+          </div>
+          <label>ملاحظات (اختياري)<input id="pay-note" placeholder="مثال: دفعة أولى"></label>
+          <button class="btn primary" type="submit">تحصيل وإصدار إيصال</button>
+          <p id="pay-msg" class="err"></p>
+        </form>
+
+        <div id="pay-plan-box" class="plan-box hidden">
+          <h3>خطة الأقساط</h3>
+          <div id="pay-inst" class="inst-list"></div>
+          <div class="plan-actions">
+            <label>عدد الأقساط
+              <select id="pay-inst-count">
+                <option value="2">قسطين</option>
+                <option value="3">٣ أقساط</option>
+                <option value="4">٤ أقساط</option>
+                <option value="6">٦ أقساط</option>
+              </select>
+            </label>
+            <button class="btn ghost" id="pay-plan-btn" type="button">قسّط المتبقي أسبوعيًا</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="list-head"><span>آخر المدفوعات</span><span></span><span>المبلغ</span><span></span></div>
+        <div id="pay-list" class="list"></div>
+      </div>
+    </section>
+
     <!-- الأنواع -->
     <section id="view-plans" class="view hidden">
       <div class="panel">
@@ -592,6 +718,15 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
       </form>
     </section>
   </main>
+</div>
+
+
+<div id="receipt" class="receipt-overlay hidden">
+  <div class="receipt" id="receipt-body"></div>
+  <div class="receipt-actions">
+    <button class="btn ghost" id="receipt-close" type="button">إغلاق</button>
+    <button class="btn primary" id="receipt-print" type="button">طباعة / حفظ PDF</button>
+  </div>
 </div>
 
 <script>
@@ -705,6 +840,7 @@ const VIEWS = {
   members: ["الأعضاء", "أعضاء الجيم واشتراكاتهم"],
   subs: ["اشتراك", "تسجيل اشتراك جديد لعضو"],
   attendance: ["حضور", "تسجيل دخول الأعضاء بالباركود"],
+  payments: ["مدفوعات", "تحصيل الاشتراكات وإصدار الإيصالات"],
   plans: ["الأنواع", "أنواع الاشتراكات وأسعارها"]
 };
 
@@ -718,6 +854,7 @@ function show(view) {
   if (view === "plans") loadPlans();
   if (view === "subs") prepareSub();
   if (view === "attendance") prepareAttendance();
+  if (view === "payments") { loadPayments(); setPayPanel(false); }
 }
 
 async function boot() {
@@ -1056,6 +1193,264 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#p-kind").addEventListener("change", (e) => { $("#p-sessions-wrap").classList.toggle("hidden", e.target.value !== "sessions"); });
   document.querySelectorAll(".js-logout").forEach((b) => { b.onclick = () => { localStorage.removeItem("gym_session"); location.reload(); }; });
   boot();
+});
+
+// ==================== المدفوعات والأقساط ====================
+const METHODS = { cash: "كاش", wallet: "محفظة إلكترونية", bank: "تحويل بنكي", cheque: "شيك" };
+let PAY = { member: null, sub: null, paid: 0, plan: null, installments: [] };
+
+function egp(n) { return ((n || 0) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 }) + " ج"; }
+function methodLabel(m) { return METHODS[m] || m; }
+function fmtDate(s) { return s || ""; }
+
+function setPayPanel(on) {
+  $("#pay-panel").classList.toggle("hidden", !on);
+  if (!on) $("#pay-results").innerHTML = "";
+}
+
+async function searchPayMembers(q) {
+  const box = $("#pay-results");
+  if (!q || q.trim().length < 2) { box.innerHTML = ""; box.classList.add("hidden"); return; }
+  box.classList.remove("hidden");
+  box.innerHTML = "";
+  try {
+    const rows = await api("members?select=id,member_no,barcode_value,full_name,phone&gym_id=eq." + S.gym + "&deleted_at=is.null&or=(search_name.ilike.*" + encodeURIComponent(normalizeAr(q)) + "*,phone.ilike.*" + encodeURIComponent(q) + "*,barcode_value.ilike.*" + encodeURIComponent(q) + "*)&limit=8");
+    if (!rows.length) { box.appendChild(emptyState("مفيش عضو بالاسم ده", "جرّب رقم الموبايل أو الباركود.")); return; }
+    rows.forEach((m) => {
+      const row = el("div", "row");
+      const av = el("span", "avatar", initialsOf(m.full_name));
+      av.style.background = avatarColor(m.full_name);
+      row.appendChild(av);
+      const who = el("div", "who");
+      who.appendChild(el("span", "name", m.full_name));
+      who.appendChild(el("span", "meta", m.phone + " · " + m.member_no));
+      row.appendChild(who);
+      row.appendChild(el("span", "pill off", "تحصيل"));
+      row.onclick = () => openPayMember(m);
+      row.style.cursor = "pointer";
+      box.appendChild(row);
+    });
+  } catch (e) { box.appendChild(emptyState("تعذر البحث", e.message)); }
+}
+
+async function openPayMember(m) {
+  PAY.member = m;
+  $("#pay-results").innerHTML = "";
+  $("#pay-results").classList.add("hidden");
+  setPayPanel(true);
+  $("#pay-name").textContent = m.full_name;
+  $("#pay-sub").textContent = m.phone + " · " + m.member_no;
+  $("#pay-amount").value = "";
+  $("#pay-note").value = "";
+  $("#pay-msg").textContent = "";
+  $("#pay-inst").innerHTML = "";
+  $("#pay-plan-box").classList.add("hidden");
+  try {
+    const subs = await api("subscriptions?select=id,kind,total_due,start_date,end_date,sessions_total&member_id=eq." + m.id + "&status=eq.active&order=start_date.desc&limit=1");
+    PAY.sub = subs.length ? subs[0] : null;
+    PAY.paid = 0;
+    PAY.plan = null;
+    PAY.installments = [];
+    if (!PAY.sub) {
+      $("#pay-total").textContent = "—"; $("#pay-paid").textContent = "—"; $("#pay-left").textContent = "—";
+      $("#pay-msg").textContent = "العضو مالوش اشتراك نشط — لازم تسجل اشتراك الأول من شاشة اشتراك.";
+      $("#pay-amount").disabled = true;
+      return;
+    }
+    $("#pay-amount").disabled = false;
+    const pays = await api("payments?select=id,amount,receipt_no,paid_at,method,status&member_id=eq." + m.id + "&subscription_id=eq." + PAY.sub.id + "&status=eq.posted");
+    PAY.paid = pays.reduce((a, p) => a + (p.amount || 0), 0);
+    const left = Math.max(0, (PAY.sub.total_due || 0) - PAY.paid);
+    $("#pay-total").textContent = egp(PAY.sub.total_due);
+    $("#pay-paid").textContent = egp(PAY.paid);
+    $("#pay-left").textContent = egp(left);
+    $("#pay-amount").value = (left / 100) || "";
+    $("#pay-sub-info").textContent = "اشتراك " + (PAY.sub.kind === "sessions" ? (PAY.sub.sessions_total + " حصة") : "شهري") + " · ينتهي " + PAY.sub.end_date;
+
+    const plans = await api("installment_plans?select=id,total_amount,installments_count,interval_days,first_due_date,status&subscription_id=eq." + PAY.sub.id + "&status=eq.active");
+    if (plans.length) {
+      PAY.plan = plans[0];
+      PAY.installments = await api("installments?select=id,seq,due_date,amount,paid_amount&plan_id=eq." + PAY.plan.id + "&order=seq");
+      $("#pay-plan-box").classList.remove("hidden");
+      renderInstallments();
+    } else if (left > 0) {
+      $("#pay-plan-box").classList.remove("hidden");
+      $("#pay-inst").innerHTML = "";
+      $("#pay-inst").appendChild(el("p", "muted small", "مفيش خطة أقساط — تقدر تقسّط المتبقي أسبوعيًا."));
+    }
+  } catch (e) {
+    $("#pay-msg").textContent = "خطأ: " + e.message;
+  }
+}
+
+function renderInstallments() {
+  const box = $("#pay-inst");
+  box.innerHTML = "";
+  PAY.installments.forEach((i) => {
+    const row = el("div", "inst-row");
+    row.appendChild(el("span", "inst-seq", "قسط " + i.seq));
+    row.appendChild(el("span", "inst-date", fmtDate(i.due_date)));
+    row.appendChild(el("span", "inst-amt", egp(i.amount)));
+    const done = i.paid_amount >= i.amount;
+    row.appendChild(el("span", "pill " + (done ? "ok" : (i.due_date < localToday() ? "bad" : "warn")), done ? "مدفوع" : (i.due_date < localToday() ? "متأخر" : "مستحق")));
+    box.appendChild(row);
+  });
+}
+
+async function nextReceiptNo() {
+  const d = new Date();
+  const stamp = String(d.getFullYear()).slice(2) + pad(d.getMonth() + 1, 2) + pad(d.getDate(), 2);
+  const n = parseInt(localStorage.getItem("seq_receipt") || "0", 10) + 1;
+  return { n, no: "R-" + stamp + "-" + pad(n, 4) };
+}
+
+async function collectPayment(e) {
+  e.preventDefault();
+  if (!PAY.member || !PAY.sub) return;
+  const amount = Math.round(parseFloat($("#pay-amount").value || "0") * 100);
+  const method = $("#pay-method").value;
+  const note = $("#pay-note").value.trim();
+  if (!amount || amount <= 0) { $("#pay-msg").textContent = "اكتب مبلغ صحيح"; return; }
+  const rc = await nextReceiptNo();
+  const row = {
+    id: newId(), gym_id: S.gym, receipt_no: rc.no, member_id: PAY.member.id,
+    subscription_id: PAY.sub.id, amount, method, paid_at: new Date().toISOString(),
+    staff_id: S.profile.id, status: "posted"
+  };
+  if (note) row.notes = note;
+  $("#pay-msg").textContent = "جارٍ التحصيل…";
+  try {
+    await api("payments", { method: "POST", body: [row] });
+    commitNumber("receipt", rc.n);
+    await allocateToInstallments(amount, row.id);
+    const left = Math.max(0, (PAY.sub.total_due || 0) - PAY.paid - amount);
+    $("#pay-msg").textContent = "";
+    showReceipt({ no: rc.no, amount, method, left, note });
+    await openPayMember(PAY.member);
+    loadPayments();
+    loadStats();
+  } catch (err) {
+    $("#pay-msg").textContent = "لم يُسجّل: " + err.message;
+  }
+}
+
+async function allocateToInstallments(amount, pid) {
+  if (!PAY.plan || !PAY.installments.length) return;
+  let left = amount;
+  for (const i of PAY.installments) {
+    if (left <= 0) break;
+    const need = i.amount - i.paid_amount;
+    if (need <= 0) continue;
+    const take = Math.min(need, left);
+    try {
+      await api("payment_allocations", { method: "POST", body: [{ id: newId(), gym_id: S.gym, payment_id: pid, installment_id: i.id, amount: take }] });
+    } catch (e) { /* التوزيع تحسيني */ }
+    await api("installments?id=eq." + i.id, { method: "PATCH", body: { paid_amount: i.paid_amount + take, paid_at: new Date().toISOString() } }).catch(() => {});
+    left -= take;
+  }
+}
+
+async function makePlan() {
+  if (!PAY.sub) return;
+  const count = parseInt($("#pay-inst-count").value, 10);
+  const paidNow = PAY.paid;
+  const total = PAY.sub.total_due || 0;
+  const remaining = Math.max(0, total - paidNow);
+  if (remaining <= 0) { $("#pay-msg").textContent = "مفيش متبقي يتقسّط"; return; }
+  const base = Math.floor(remaining / count);
+  const first = new Date(); first.setDate(first.getDate() + 7);
+  const planId = newId();
+  const plan = {
+    id: planId, gym_id: S.gym, subscription_id: PAY.sub.id, total_amount: total,
+    down_payment: paidNow, installments_count: count, interval_days: 7,
+    first_due_date: first.getFullYear() + "-" + pad(first.getMonth() + 1, 2) + "-" + pad(first.getDate(), 2),
+    status: "active"
+  };
+  const rows = [];
+  for (let k = 1; k <= count; k++) {
+    const d = new Date(first.getTime()); d.setDate(d.getDate() + 7 * (k - 1));
+    rows.push({
+      id: newId(), gym_id: S.gym, plan_id: planId, seq: k,
+      due_date: d.getFullYear() + "-" + pad(d.getMonth() + 1, 2) + "-" + pad(d.getDate(), 2),
+      amount: k === count ? remaining - base * (count - 1) : base, paid_amount: 0
+    });
+  }
+  try {
+    await api("installment_plans", { method: "POST", body: [plan] });
+    await api("installments", { method: "POST", body: rows });
+    $("#pay-msg").textContent = "تم تقسيم المتبقي على " + count + " أقساط أسبوعية";
+    await openPayMember(PAY.member);
+  } catch (err) { $("#pay-msg").textContent = "تعذر التقسيط: " + err.message; }
+}
+
+function showReceipt(p) {
+  const box = $("#receipt-body");
+  box.innerHTML = "";
+  const head = el("div", "rc-head");
+  head.appendChild(el("div", "rc-brand", "إيصال تحصيل"));
+  head.appendChild(el("div", "rc-no", p.no));
+  box.appendChild(head);
+  const lines = [
+    ["العضو", PAY.member.full_name],
+    ["الموبايل", PAY.member.phone],
+    ["التاريخ", new Date().toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })],
+    ["طريقة الدفع", methodLabel(p.method)],
+    ["المبلغ المدفوع", egp(p.amount)],
+    ["المتبقي على الاشتراك", egp(p.left)]
+  ];
+  const tbl = el("div", "rc-lines");
+  lines.forEach(([k, v]) => {
+    const r = el("div", "rc-line");
+    r.appendChild(el("span", "rc-k", k));
+    r.appendChild(el("span", "rc-v", v));
+    tbl.appendChild(r);
+  });
+  box.appendChild(tbl);
+  if (p.note) box.appendChild(el("p", "rc-note", p.note));
+  box.appendChild(el("p", "rc-foot", "شكرًا لاشتراكك — " + (S.profile && S.profile.full_name ? S.profile.full_name : "")));
+  $("#receipt").classList.remove("hidden");
+}
+
+async function loadPayments() {
+  const box = $("#pay-list");
+  box.innerHTML = "";
+  try {
+    const rows = await api("payments?select=id,receipt_no,amount,method,paid_at,member_id,status&gym_id=eq." + S.gym + "&order=paid_at.desc&limit=20");
+    if (!rows.length) { box.appendChild(emptyState("مفيش مدفوعات لسه", "ابحث عن عضو فوق وسجّل أول تحصيل.")); return; }
+    const ids = [...new Set(rows.map((r) => r.member_id))];
+    const mem = await api("members?select=id,full_name,phone&id=in.(" + ids.join(",") + ")");
+    const nameOf = {}; mem.forEach((m) => { nameOf[m.id] = m.full_name; });
+    rows.forEach((p) => {
+      const row = el("div", "row");
+      const av = el("span", "avatar", initialsOf(nameOf[p.member_id] || "؟"));
+      av.style.background = avatarColor(nameOf[p.member_id] || "x");
+      row.appendChild(av);
+      const who = el("div", "who");
+      who.appendChild(el("span", "name", nameOf[p.member_id] || "عضو"));
+      who.appendChild(el("span", "meta", p.receipt_no + " · " + methodLabel(p.method) + " · " + (p.paid_at || "").slice(0, 10)));
+      row.appendChild(who);
+      row.appendChild(el("span", "price", egp(p.amount)));
+      const b = el("button", "btn ghost sm", "إيصال");
+      b.onclick = async () => {
+        const m = await api("members?select=id,full_name,phone&id=eq." + p.member_id);
+        if (m.length) { PAY.member = m[0]; showReceipt({ no: p.receipt_no, amount: p.amount, method: p.method, left: 0 }); }
+      };
+      row.appendChild(b);
+      box.appendChild(row);
+    });
+  } catch (e) { box.appendChild(emptyState("تعذر تحميل المدفوعات", e.message)); }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const s = $("#pay-search");
+  if (s) {
+    let t;
+    s.addEventListener("input", (e) => { clearTimeout(t); const v = e.target.value; t = setTimeout(() => searchPayMembers(v), 250); });
+  }
+  if ($("#pay-form")) $("#pay-form").addEventListener("submit", collectPayment);
+  if ($("#pay-plan-btn")) $("#pay-plan-btn").addEventListener("click", makePlan);
+  if ($("#receipt-close")) $("#receipt-close").addEventListener("click", () => $("#receipt").classList.add("hidden"));
+  if ($("#receipt-print")) $("#receipt-print").addEventListener("click", () => window.print());
 });
 
 </script>
