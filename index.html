@@ -95,6 +95,7 @@ header button.ghost { background: transparent; color: #fff; border-color: #47618
 }
 .row .name { font-weight: 600; flex: 1; }
 .row .meta { color: var(--muted); font-size: 13px; }
+.list-head, .row .member-barcode { display: none; }
 .empty { text-align: center; color: var(--muted); padding: 22px 0; }
 
 .result { font-size: 17px; font-weight: 600; text-align: center; padding: 12px; }
@@ -149,7 +150,7 @@ header button.ghost { background: transparent; color: #fff; border-color: #47618
   }
   .row .name { flex: none; }
   .row .meta { text-align: right; }
-  .row .member-barcode { color: var(--muted); font-size: 13px; font-family: "Courier New", monospace; }
+  .row .member-barcode { display: block; color: var(--muted); font-size: 13px; font-family: "Courier New", monospace; }
   .row button.ghost { justify-self: end; }
 
   /* النماذج في عمودين */
@@ -391,10 +392,10 @@ async function boot() {
   if (!S.token) { $("#login").classList.remove("hidden"); return; }
   try { await loadProfile(); enterApp(); }
   catch (e) {
-    const g = prompt("أول تشغيل: اكتب اسم الجيم لإنشاء الحساب", "جيم");
-    if (!g) { $("#login").classList.remove("hidden"); return; }
-    try { await bootstrap(g, S.user && S.user.email ? S.user.email : "المدير"); await loadProfile(); enterApp(); }
-    catch (err) { toast("تعذر إنشاء الجيم: " + err.message, "bad"); $("#login").classList.remove("hidden"); }
+    // جلسة قديمة بلا ملف مستخدم (مثلاً حُذف الحساب): نمسحها ونرجع لشاشة الدخول
+    S.token = null; S.refresh = null; S.user = null;
+    localStorage.removeItem("gym_session");
+    $("#login").classList.remove("hidden");
   }
 }
 
