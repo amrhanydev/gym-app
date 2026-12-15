@@ -531,6 +531,20 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
 .ok-note { background: var(--ok-bg); border-color: #A7F3D0; color: var(--ok); }
 .ok-note .notice-body span { color: var(--ink-2); }
 
+/* الموظفون والصلاحيات */
+.staff-card { border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px; margin-top: 12px; background: #fff; }
+.staff-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.staff-head .who { min-width: 0; }
+.perm-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.perm-chip {
+  display: inline-flex; align-items: center; gap: 6px; margin: 0;
+  padding: 7px 11px; border: 1px solid var(--line); border-radius: var(--r-full);
+  font-size: 12.5px; color: var(--ink-2); cursor: pointer; background: #fff;
+  transition: border-color .15s ease, background .15s ease;
+}
+.perm-chip input { width: 14px; height: 14px; margin: 0; accent-color: var(--brand-600); }
+.perm-chip:has(input:checked) { border-color: var(--brand-500); background: var(--brand-50); color: var(--brand-700); font-weight: 600; }
+
 </style>
 </head>
 <body>
@@ -793,12 +807,26 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
       </form>
 
       <div class="card form-card">
-        <h2><svg class="h-ico"><use href="#i-users"></use></svg> الصلاحيات</h2>
+        <h2><svg class="h-ico"><use href="#i-users"></use></svg> الموظفين</h2>
         <div class="notice ok-note">
           <svg class="notice-ico"><use href="#i-check"></use></svg>
-          <div class="notice-body"><strong>إنت المالك</strong><span>عندك كل الصلاحيات، ومفيش حاجة مخفية عنك.</span></div>
+          <div class="notice-body"><strong>إنت المالك</strong><span>عندك كل الصلاحيات، ومفيش حاجة مخفية عنك. الموظف بياخد اللي إنت تمنحهوله بس.</span></div>
         </div>
+        <form id="emp-form">
+          <div class="grid2">
+            <label>اسم الموظف<input id="emp-name" required></label>
+            <label>الموبايل<input id="emp-phone" inputmode="tel" required></label>
+          </div>
+          <label>كلمة سر مؤقتة (٨ حروف على الأقل)<input id="emp-pass" type="text" minlength="8" required autocomplete="off"></label>
+          <button class="btn primary" type="submit">إنشاء حساب الموظف</button>
+          <p class="err" id="emp-msg"></p>
+        </form>
         <div id="staff-list"></div>
+      </div>
+
+      <div class="card form-card">
+        <h2><svg class="h-ico"><use href="#i-clock"></use></svg> آخر العمليات</h2>
+        <div id="audit-list"></div>
       </div>
     </section>
 
@@ -806,6 +834,20 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
 </div>
 
 
+
+
+<div id="must-change" class="receipt-overlay hidden">
+  <form class="receipt edit-card" id="must-change-form">
+    <h2>عيّن كلمة السر بتاعتك</h2>
+    <p class="muted small">إنت داخل بكلمة سر مؤقتة. لازم تغيّرها قبل ما تبدأ.</p>
+    <label>كلمة السر الجديدة<input id="mc-pass" type="password" minlength="8" required autocomplete="new-password"></label>
+    <label>تأكيد كلمة السر<input id="mc-pass2" type="password" minlength="8" required autocomplete="new-password"></label>
+    <div class="receipt-actions">
+      <button class="btn primary" type="submit">حفظ ومتابعة</button>
+    </div>
+    <p class="err" id="mc-msg"></p>
+  </form>
+</div>
 
 <div id="member-edit" class="receipt-overlay hidden">
   <form class="receipt edit-card" id="member-edit-form">
@@ -993,6 +1035,11 @@ async function loadProfile() {
   const nm = rows[0].full_name || "";
   const ini = nm.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("") || "م";
   $("#who").textContent = nm;
+  try {
+    const perms = await api("profile_permissions?select=permission,allowed&profile_id=eq." + S.profile.id);
+    S.perms = {};
+    (perms || []).forEach((x) => { S.perms[x.permission] = x.allowed; });
+  } catch (e) { S.perms = {}; }
   await ensurePlans();
   if ($("#who-2")) $("#who-2").textContent = (S.user && S.user.email) || nm;
   document.querySelectorAll("#user-avatar, #user-avatar-2").forEach((e) => { e.textContent = ini; });
@@ -1002,6 +1049,9 @@ function enterApp() {
   $("#login").classList.add("hidden");
   $("#app").classList.remove("hidden");
   show("members");
+  if (S.profile && S.profile.must_change_password) {
+    $("#must-change").classList.remove("hidden");
+  }
 }
 
 // ---------- الأعضاء ----------
@@ -1093,6 +1143,7 @@ async function addMember(e) {
     $("#m-name").value = ""; $("#m-phone").value = "";
     if ($("#m-name-en")) $("#m-name-en").value = "";
     toast("تم إضافة العضو " + body[0].member_no, "ok");
+    audit("members", "insert", id, "إضافة عضو", { member_no: body[0].member_no });
     loadMembers();
   } catch (err) { toast("لم يُحفظ: " + err.message, "bad"); }
 }
@@ -1186,6 +1237,7 @@ async function createSub(e) {
   try {
     await api("subscriptions", { method: "POST", body });
     toast("تم إنشاء الاشتراك — بدأ من الآن", "ok");
+    audit("subscriptions", "insert", body[0].id, "إنشاء اشتراك", { kind, total_due: body[0].total_due });
     $("#sub-member").value = "";
     markPicked(null);
     loadStats();
@@ -1276,6 +1328,7 @@ async function checkIn(code) {
     }
     try {
       await logAttendance(member, sub, "allowed", null);
+      audit("attendance", "insert", member.id, "تسجيل حضور", { member: member.full_name });
       setResult("ok", member.full_name + ": تم تسجيل الحضور" + (left !== null ? " — متبقي " + (left - 1) + " حصة" : ""));
       loadStats();
     } catch (e2) {
@@ -1461,6 +1514,7 @@ async function collectPayment(e) {
   try {
     await api("payments", { method: "POST", body: [row] });
     commitNumber("receipt", rc.n);
+    audit("payments", "insert", row.id, "تحصيل", { receipt_no: rc.no, amount });
     await allocateToInstallments(amount, row.id);
     const left = Math.max(0, (PAY.sub.total_due || 0) - PAY.paid - amount);
     $("#pay-msg").textContent = "";
@@ -1620,6 +1674,7 @@ async function saveMemberEdit(e) {
     });
     $("#member-edit").classList.add("hidden");
     toast("تم تحديث بيانات العضو", "ok");
+    audit("members", "update", EDIT_MEMBER.id, "تعديل عضو", { full_name: name });
     loadMembers($("#m-search").value.trim());
   } catch (err) { toast("لم يتم الحفظ: " + err.message, "bad"); }
 }
@@ -1638,7 +1693,10 @@ async function loadSettings() {
   if (sp) $("#set-session").value = (sp.price / 100);
   if (S.profile) $("#set-name").value = S.profile.full_name || "";
   ["#prices-msg", "#profile-msg", "#pass-msg"].forEach((sel) => { const e = $(sel); if (e) e.textContent = ""; });
+  const passCard = $("#pass-form");
+  if (passCard) passCard.classList.toggle("hidden", !hasPerm("password.self"));
   loadStaff();
+  loadAudit();
 }
 
 async function savePrices(e) {
@@ -1726,6 +1784,119 @@ document.addEventListener("DOMContentLoaded", () => {
   if ($("#pass-form")) $("#pass-form").addEventListener("submit", changePassword);
   document.querySelectorAll('input[name="sub-kind"]').forEach((r) => r.addEventListener("change", updateSubCalc));
   if ($("#sub-sessions")) $("#sub-sessions").addEventListener("input", updateSubCalc);
+});
+
+// ==================== الموظفين والصلاحيات والسجل ====================
+const PERMS = [
+  ["members.edit", "إضافة وتعديل الأعضاء"],
+  ["subscriptions.create", "إنشاء اشتراكات"],
+  ["payments.collect", "تحصيل المدفوعات"],
+  ["payments.void", "إلغاء دفعة"],
+  ["attendance.record", "تسجيل الحضور"],
+  ["money.view", "رؤية المبالغ والتقارير"],
+  ["password.self", "تغيير كلمة سره"]
+];
+
+function isOwner() { return S.profile && S.profile.role === "owner"; }
+function hasPerm(p) { return isOwner() || (S.perms && S.perms[p] === true); }
+
+async function audit(table, op, rowId, action, extra) {
+  try {
+    await api("audit_log", {
+      method: "POST",
+      body: [{
+        gym_id: S.gym, table_name: table, row_id: rowId || null, op,
+        changed_by: S.profile ? S.profile.id : null,
+        diff: Object.assign({ action }, extra || {})
+      }]
+    });
+  } catch (e) { /* السجل تحسيني */ }
+}
+
+async function createEmployee(e) {
+  e.preventDefault();
+  const name = $("#emp-name").value.trim();
+  const phone = $("#emp-phone").value.trim();
+  const password = $("#emp-pass").value;
+  if (!name || !phone || password.length < 8) { $("#emp-msg").textContent = "الاسم والموبايل وكلمة سر ٨ حروف مطلوبين"; return; }
+  $("#emp-msg").textContent = "جارٍ إنشاء الحساب…";
+  try {
+    const r = await fetch(SUPABASE_URL + "/functions/v1/create-employee", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: API_KEY, Authorization: "Bearer " + S.token },
+      body: JSON.stringify({ name, phone, password })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { $("#emp-msg").textContent = "لم يتم الإنشاء: " + (j.error || r.status); return; }
+    $("#emp-msg").textContent = "تم إنشاء الحساب. يدخل بـ: " + j.email + " وكلمة السر المؤقتة اللي كتبتها.";
+    $("#emp-name").value = ""; $("#emp-phone").value = ""; $("#emp-pass").value = "";
+    loadStaff(); loadAudit();
+  } catch (err) { $("#emp-msg").textContent = "لم يتم الإنشاء: " + err.message; }
+}
+
+
+async function savePerm(profile, permission, allowed) {
+  try {
+    await api("profile_permissions?on_conflict=profile_id,permission", {
+      method: "POST",
+      prefer: "resolution=merge-duplicates,return=minimal",
+      body: [{ profile_id: profile.id, permission, allowed }]
+    });
+    audit("profile_permissions", "update", profile.id, "تعديل صلاحية", { permission, allowed });
+    toast("تم تحديث الصلاحية", "ok");
+  } catch (e) { toast("لم تُحفظ: " + e.message, "bad"); }
+}
+
+async function loadAudit() {
+  const box = $("#audit-list");
+  if (!box) return;
+  box.innerHTML = "";
+  try {
+    const rows = await api("audit_log?select=id,table_name,op,changed_by,changed_at,diff&gym_id=eq." + S.gym + "&order=changed_at.desc&limit=12");
+    if (!rows.length) { box.appendChild(emptyState("مفيش عمليات مسجلة", "كل حركة بتتعمل هتتسجل هنا باسم صاحبها.")); return; }
+    const ids = [...new Set(rows.map((r) => r.changed_by).filter(Boolean))];
+    let names = {};
+    if (ids.length) {
+      const profs = await api("profiles?select=id,full_name&id=in.(" + ids.join(",") + ")");
+      profs.forEach((p) => { names[p.id] = p.full_name; });
+    }
+    rows.forEach((r) => {
+      const row = el("div", "row");
+      const av = el("span", "avatar", initialsOf(names[r.changed_by] || "؟"));
+      av.style.background = avatarColor(names[r.changed_by] || "x");
+      row.appendChild(av);
+      const who = el("div", "who");
+      who.appendChild(el("span", "name", (r.diff && r.diff.action) || r.op));
+      who.appendChild(el("span", "meta", (names[r.changed_by] || "—") + " · " + (r.changed_at || "").slice(0, 16).replace("T", " ")));
+      row.appendChild(who);
+      box.appendChild(row);
+    });
+  } catch (e) { box.appendChild(emptyState("تعذر تحميل السجل", e.message)); }
+}
+
+async function mustChangePassword(e) {
+  e.preventDefault();
+  const a = $("#mc-pass").value, b = $("#mc-pass2").value;
+  if (a.length < 8) { $("#mc-msg").textContent = "كلمة السر لازم ٨ حروف على الأقل"; return; }
+  if (a !== b) { $("#mc-msg").textContent = "كلمتين السر مش متطابقين"; return; }
+  $("#mc-msg").textContent = "جارٍ الحفظ…";
+  try {
+    const r = await fetch(SUPABASE_URL + "/auth/v1/user", {
+      method: "PUT",
+      headers: { apikey: API_KEY, Authorization: "Bearer " + S.token, "Content-Type": "application/json" },
+      body: JSON.stringify({ password: a })
+    });
+    if (!r.ok) { $("#mc-msg").textContent = "لم يتم الحفظ"; return; }
+    await api("profiles?id=eq." + S.profile.id, { method: "PATCH", body: { must_change_password: false } });
+    S.profile.must_change_password = false;
+    $("#must-change").classList.add("hidden");
+    toast("تم تعيين كلمة السر", "ok");
+  } catch (err) { $("#mc-msg").textContent = "لم يتم الحفظ: " + err.message; }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  if ($("#emp-form")) $("#emp-form").addEventListener("submit", createEmployee);
+  if ($("#must-change-form")) $("#must-change-form").addEventListener("submit", mustChangePassword);
 });
 
 </script>
