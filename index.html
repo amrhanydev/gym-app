@@ -1406,9 +1406,9 @@ function showReceipt(p) {
     ["الموبايل", PAY.member.phone],
     ["التاريخ", new Date().toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })],
     ["طريقة الدفع", methodLabel(p.method)],
-    ["المبلغ المدفوع", egp(p.amount)],
-    ["المتبقي على الاشتراك", egp(p.left)]
+    ["المبلغ المدفوع", egp(p.amount)]
   ];
+  if (p.left != null) lines.push(["المتبقي على الاشتراك", egp(p.left)]);
   const tbl = el("div", "rc-lines");
   lines.forEach(([k, v]) => {
     const r = el("div", "rc-line");
@@ -1444,7 +1444,7 @@ async function loadPayments() {
       const b = el("button", "btn ghost sm", "إيصال");
       b.onclick = async () => {
         const m = await api("members?select=id,full_name,phone&id=eq." + p.member_id);
-        if (m.length) { PAY.member = m[0]; showReceipt({ no: p.receipt_no, amount: p.amount, method: p.method, left: 0 }); }
+        if (m.length) { PAY.member = m[0]; showReceipt({ no: p.receipt_no, amount: p.amount, method: p.method, left: null }); }
       };
       row.appendChild(b);
       box.appendChild(row);
