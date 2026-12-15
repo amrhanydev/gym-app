@@ -883,8 +883,8 @@ async function loadProfile() {
   S.profile = rows[0];
   S.gym = rows[0].gym_id;
   try {
-    const g = await api("gyms?select=name&id=eq." + S.gym);
-    S.gymName = (g[0] && g[0].name) || "";
+    const g = await api("gyms?select=brand_id,brands(gym_name)&id=eq." + S.gym);
+    S.gymName = (g[0] && g[0].brands && g[0].brands.gym_name) || "";
     const bn = $("#brand-name");
     if (bn && S.gymName) bn.textContent = S.gymName;
   } catch (e) { /* اسم الجيم تحسيني */ }
