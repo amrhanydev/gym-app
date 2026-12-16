@@ -2344,9 +2344,10 @@ async function renderRenewal() {
     const today = localToday();
     const active = (subs || []).find((x) => x.end_date >= today);
     if (active) { return; }  // لسه مشترك — مفيش داعي لكارت التجديد
-    const plans = await api("membership_plans?select=id,name,kind,price,duration_days,session_count&gym_id=eq." + MV.gym_id + "&is_active=eq.true&order=sort_order.asc").catch(() => []);
-    const st = await api("gym_settings?select=wallets&gym_id=eq." + MV.gym_id + "&limit=1").catch(() => []);
-    const wallets = (st[0] && st[0].wallets) || {};
+    const opts = await rpc("member_renew_options", {}).catch(() => null);
+    if (!opts) { return; }
+    const plans = opts.plans || [];
+    const wallets = opts.wallets || {};
     const avail = WALLET_KEYS.filter((k) => wallets[k]);
     if (!avail.length) { return; }  // الچيم لسه مضبطش أرقام
     card.classList.remove("hidden");
@@ -2394,4 +2395,4 @@ async function renderRenewal() {
     body.appendChild(l1); body.appendChild(l2); body.appendChild(numLine);
     body.appendChild(l3); body.appendChild(l4); body.appendChild(send);
   } catch (e) { /* الكارت اختياري */ }
-    }
+                                              }
