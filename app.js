@@ -643,7 +643,7 @@ async function loadStats() {
     const money = (res[1] || []).reduce((a, r) => a + (r.amount || 0), 0);
     const put = (sel, v) => { const e = $(sel); if (e) e.textContent = v; };
     put("#stat-in", res[0] == null ? "—" : res[0].toLocaleString("en-US"));
-    put("#stat-rev", money.toLocaleString("en-US") + " ج");
+    put("#stat-rev", egp(money));
     put("#stat-exp", res[2] == null ? "—" : res[2].toLocaleString("en-US"));
   } catch (e) { /* الإحصائيات تحسينية: لو فشلت الشاشة تكمل عادي */ }
 }
@@ -2143,4 +2143,4 @@ function bindPushBtn() {
     b.onclick = enablePush;
   });
   paintPushBtn();
-}
+  }
