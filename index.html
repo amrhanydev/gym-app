@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=5">
+<link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 
@@ -153,6 +153,13 @@
           <svg class="search-ico"><use href="#i-search"></use></svg>
           <input id="m-search" class="search" placeholder="ابحث بالاسم أو الموبايل أو الباركود">
         </div>
+        <div class="chips" id="m-filters">
+          <button type="button" class="chip active" data-f="all">الكل</button>
+          <button type="button" class="chip" data-f="active">نشطين</button>
+          <button type="button" class="chip" data-f="soon">ينتهي قريب</button>
+          <button type="button" class="chip" data-f="expired">منتهي</button>
+          <button type="button" class="chip" data-f="none">بدون اشتراك</button>
+        </div>
         <p class="hint">اضغط على أي عضو لتعديل اسمه أو رقمه.</p>
       </div>
 
@@ -278,6 +285,12 @@
 
       <div class="panel">
         <div class="list-head"><span>آخر المدفوعات</span><span></span><span>المبلغ</span><span></span></div>
+        <div class="chips" id="pay-filters">
+          <button type="button" class="chip active" data-r="all">الكل</button>
+          <button type="button" class="chip" data-r="today">النهاردة</button>
+          <button type="button" class="chip" data-r="week">آخر ٧ أيام</button>
+          <button type="button" class="chip" data-r="month">الشهر</button>
+        </div>
         <div id="pay-list" class="list"></div>
       </div>
     </section>
@@ -548,6 +561,6 @@
 </div>
 
 <script src="jsbarcode.js?v=3"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
