@@ -1178,6 +1178,7 @@ async function setMemberPhoto(file) {
     EDIT_MEMBER.photo_path = path;
     msg.textContent = "تم حفظ الصورة";
     renderEditPhoto();
+    renderMemberCard();
     loadMembers();
     audit("members", "update", EDIT_MEMBER.id, "تحديث صورة العضو", {});
   } catch (e) { msg.textContent = "مش اترفعت: " + e.message; }
@@ -1444,6 +1445,11 @@ function openMemberEdit(m) {
   EDIT_MEMBER = m;
   if ($("#me-photo-msg")) $("#me-photo-msg").textContent = "";
   renderEditPhoto();
+  m.sub_end = null;
+  api("subscriptions?select=end_date&member_id=eq." + m.id + "&status=eq.active&order=end_date.desc&limit=1")
+    .then((rows) => { if (rows && rows.length) { m.sub_end = rows[0].end_date; renderMemberCard(); } else { renderMemberCard(); } })
+    .catch(() => renderMemberCard());
+  renderMemberCard();
   if ($("#me-acct-msg")) $("#me-acct-msg").textContent = "";
   if ($("#me-acct-pass")) $("#me-acct-pass").value = "";
   setTimeout(refreshAcctState, 0);
@@ -1745,25 +1751,80 @@ function renderBarcode(value) {
   if ($("#me-barcode-val")) $("#me-barcode-val").textContent = value || "";
 }
 
-function printMemberCard() {
-  if (!EDIT_MEMBER) return;
-  const svg = $("#me-barcode");
+async function renderMemberCard() {
+  const m = EDIT_MEMBER;
+  if (!m) return;
+  if ($("#mc-brand")) $("#mc-brand").textContent = S.gymName || "بطاقة العضو";
+  if ($("#mc-name")) $("#mc-name").textContent = m.full_name || "";
+  if ($("#mc-name-en")) $("#mc-name-en").textContent = m.name_en || "";
+  if ($("#mc-no")) $("#mc-no").textContent = m.member_no || "";
+  if ($("#mc-barval")) $("#mc-barval").textContent = m.barcode_value || "";
+  if ($("#mc-exp")) $("#mc-exp").textContent = m.sub_end ? ("ينتهي " + m.sub_end) : "بدون اشتراك";
+  drawBarcode("#mc-barcode", m.barcode_value, { height: 40, width: 1.6, margin: 0 });
+  const box = $("#mc-photo");
+  if (box) {
+    box.innerHTML = "";
+    const url = m.photo_path ? await photoUrl(m.photo_path) : null;
+    if (url) {
+      const img = document.createElement("img");
+      img.src = url; img.alt = m.full_name || "";
+      box.appendChild(img);
+    } else {
+      box.appendChild(el("span", null, initialsOf(m.full_name)));
+    }
+  }
+}
+
+function cardHtml(m, photoSrc) {
+  const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const svg = ($("#mc-barcode") && $("#mc-barcode").outerHTML) || "";
+  return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>بطاقة العضو</title>' +
+    '<style>' +
+    '@page { size: 85.6mm 54mm; margin: 0; }' +
+    'html,body{margin:0;padding:0;background:#fff}' +
+    'body{font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif}' +
+    '.card{width:85.6mm;height:54mm;box-sizing:border-box;padding:4mm 4.5mm;border-radius:3mm;' +
+    'background:linear-gradient(140deg,#312E81 0%,#4338CA 55%,#4F46E5 100%);color:#fff;' +
+    'display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}' +
+    '.top{display:flex;align-items:center;justify-content:space-between;font-size:8pt;font-weight:700}' +
+    '.top svg{width:5mm;height:5mm}' +
+    '.body{display:flex;gap:3mm;align-items:center}' +
+    '.photo{width:15mm;height:15mm;border-radius:2mm;overflow:hidden;background:rgba(255,255,255,.18);' +
+    'display:flex;align-items:center;justify-content:center;font-size:12pt;font-weight:700;flex:none}' +
+    '.photo img{width:100%;height:100%;object-fit:cover;display:block}' +
+    '.name{font-size:10.5pt;font-weight:700;line-height:1.2}' +
+    '.en{font-size:7pt;opacity:.85}' +
+    '.no{font-size:7.5pt;opacity:.9;letter-spacing:.3px}' +
+    '.bar{background:#fff;border-radius:1.6mm;padding:1mm 2mm;display:flex;align-items:center;justify-content:center}' +
+    '.bar svg{width:100%;height:9mm}' +
+    '.foot{display:flex;justify-content:space-between;font-size:6.5pt;opacity:.92;letter-spacing:.3px}' +
+    '@media screen { body{display:flex;align-items:center;justify-content:center;min-height:100vh;background:#eef} .card{box-shadow:0 6px 18px rgba(0,0,0,.25)} }' +
+    '</style></head><body>' +
+    '<div class="card">' +
+      '<div class="top"><span>' + esc(S.gymName || "بطاقة العضو") + '</span>' +
+        '<svg viewBox="0 0 24 24" fill="none"><path d="M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg></div>' +
+      '<div class="body">' +
+        '<div class="photo">' + (photoSrc ? '<img src="' + photoSrc + '" alt="">' : esc(initialsOf(m.full_name))) + '</div>' +
+        '<div><div class="name">' + esc(m.full_name) + '</div>' +
+          '<div class="en">' + esc(m.name_en || "") + '</div>' +
+          '<div class="no">' + esc(m.member_no || "") + '</div></div>' +
+      '</div>' +
+      '<div class="bar">' + svg + '</div>' +
+      '<div class="foot"><span>' + esc(m.barcode_value || "") + '</span>' +
+        '<span>' + (m.sub_end ? ("ينتهي " + esc(m.sub_end)) : "بدون اشتراك") + '</span></div>' +
+    '</div></body></html>';
+}
+
+async function printMemberCard() {
+  const m = EDIT_MEMBER;
+  if (!m) return;
+  await renderMemberCard();
+  const photoSrc = m.photo_path ? await photoUrl(m.photo_path) : null;
   const w = window.open("", "_blank");
   if (!w) { toast("المتصفح منع فتح نافذة الطباعة", "bad"); return; }
-  const html = '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>بطاقة العضو</title>' +
-    '<style>body{font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;text-align:center;padding:24px}' +
-    '.card{border:1px solid #ddd;border-radius:14px;padding:18px;max-width:360px;margin:0 auto}' +
-    'h2{margin:0 0 4px;font-size:18px}p{margin:2px 0;color:#555;font-size:13px}' +
-    'svg{width:100%;height:auto;margin:10px 0}</style></head><body><div class="card">' +
-    "<h2>" + (S.gymName || "بطاقة العضو") + "</h2>" +
-    "<p>" + EDIT_MEMBER.full_name + (EDIT_MEMBER.name_en ? " / " + EDIT_MEMBER.name_en : "") + "</p>" +
-    "<p>" + EDIT_MEMBER.member_no + "</p>" +
-    (svg ? svg.outerHTML : "") +
-    "<p>" + (EDIT_MEMBER.barcode_value || "") + "</p>" +
-    "</div></body></html>";
-  w.document.write(html);
+  w.document.write(cardHtml(m, photoSrc));
   w.document.close();
-  setTimeout(() => { w.focus(); w.print(); }, 350);
+  setTimeout(() => { w.focus(); w.print(); }, 400);
 }
 
 async function openScanner() {
