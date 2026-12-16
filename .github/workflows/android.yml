@@ -43,10 +43,14 @@ jobs:
           set -o pipefail
           cd android
           gradle assembleRelease --no-daemon --stacktrace > ../build.log 2>&1 || true
+          echo "----- error section -----"
+          sed -n '/What went wrong/,/^\* Try/p' ../build.log | head -40 || true
+          echo "----- first 30 lines -----"
+          head -30 ../build.log || true
           {
-            echo '### Gradle output (last 150 lines)'
+            echo '### Gradle error'
             echo '```'
-            tail -150 ../build.log
+            sed -n '/What went wrong/,/^\* Try/p' ../build.log | head -60
             echo '```'
           } >> $GITHUB_STEP_SUMMARY
           grep -q "BUILD SUCCESSFUL" ../build.log
