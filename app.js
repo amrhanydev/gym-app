@@ -214,6 +214,7 @@ const VIEWS = {
   attendance: ["حضور", "تسجيل دخول الأعضاء بالباركود"],
   payments: ["مدفوعات", "تحصيل الاشتراكات وإصدار الإيصالات"],
   alerts: ["تنبيهات", "اللي اشتراكه خلص ولسه عليه فلوس"],
+  notifs: ["إشعارات", "رسائل الجيم وتنبيهات الحضور والدفع"],
   settings: ["الإعدادات", "الأسعار وبياناتك وكلمة السر"]
 };
 
@@ -229,6 +230,7 @@ function show(view) {
   if (view === "attendance") prepareAttendance();
   if (view === "payments") { loadPayments(); setPayPanel(false); }
   if (view === "alerts") loadAlerts();
+  if (view === "notifs") loadNotifs();
 }
 
 async function boot() {
@@ -291,6 +293,8 @@ function enterApp() {
   $("#login").classList.add("hidden");
   $("#app").classList.remove("hidden");
   show("members");
+  refreshNotifBadge();
+  rpc("notify_due_reminders", { p_gym: S.gym }).then(() => refreshNotifBadge()).catch(() => {});
   if (S.profile && S.profile.must_change_password) {
     $("#must-change").classList.remove("hidden");
   }
@@ -1330,6 +1334,7 @@ async function enterMemberMode(m) {
     const fin = await memberFin(m.id);
     $("#mv-balance").textContent = egp(fin.balance);
   } catch (e) { /* تفاصيل الاشتراك تحسينية */ }
+  loadMemberNotifs();
 }
 
 async function memberChangePass(e) {
@@ -1894,3 +1899,109 @@ document.addEventListener("DOMContentLoaded", () => {
   if ($("#scan-open")) $("#scan-open").addEventListener("click", openScanner);
   if ($("#scan-close")) $("#scan-close").addEventListener("click", closeScanner);
 });
+
+
+// ==================== الإشعارات ====================
+async function rpc(fn, body) { return api("rpc/" + fn, { method: "POST", body: body || {} }); }
+
+const NOTIF_GLYPH = { attendance: "ح", payment: "د", subscription: "ش", member: "ع", manual: "ر", system: "ن" };
+
+function notifWhen(ts) {
+  const d = new Date(ts);
+  const dd = d.getFullYear() + "-" + pad(d.getMonth() + 1, 2) + "-" + pad(d.getDate(), 2);
+  const hm = pad(d.getHours(), 2) + ":" + pad(d.getMinutes(), 2);
+  return dd === localToday() ? ("النهاردة " + hm) : (dd + " · " + hm);
+}
+
+function notifRow(n, onRead) {
+  const row = el("div", "row");
+  row.appendChild(el("span", "avatar", NOTIF_GLYPH[n.kind] || "ن"));
+  const who = el("div", "who");
+  who.appendChild(el("span", "name", n.title));
+  if (n.body) who.appendChild(el("span", "meta", n.body));
+  row.appendChild(who);
+  row.appendChild(el("span", "meta", notifWhen(n.created_at)));
+  if (!n.read_at) row.appendChild(el("span", "pill warn", "جديد"));
+  row.style.cursor = "pointer";
+  row.onclick = async () => {
+    if (!n.read_at) {
+      await api("notifications?id=eq." + n.id, { method: "PATCH", body: { read_at: new Date().toISOString() } }).catch(() => {});
+      if (onRead) onRead();
+    }
+  };
+  return row;
+}
+
+async function refreshNotifBadge() {
+  const badge = $("#nav-badge");
+  if (!badge || !S.gym) return;
+  try {
+    const rows = await api("notifications?select=id&gym_id=eq." + S.gym + "&audience=eq.owner&read_at=is.null&deleted_at=is.null&limit=99");
+    const n = (rows || []).length;
+    badge.textContent = n > 99 ? "99+" : String(n);
+    badge.classList.toggle("hidden", n === 0);
+  } catch (e) { /* تحسيني */ }
+}
+
+async function fillNotifMembers() {
+  const sel = $("#notif-to");
+  if (!sel || sel.dataset.filled === "1" || !S.gym) return;
+  const mems = await api("members?select=id,full_name&gym_id=eq." + S.gym + "&deleted_at=is.null&status=eq.active&order=full_name.asc&limit=500").catch(() => []);
+  (mems || []).forEach((m) => { const o = el("option", null, m.full_name); o.value = m.id; sel.appendChild(o); });
+  sel.dataset.filled = "1";
+}
+
+async function sendNotif(e) {
+  e.preventDefault();
+  const to = $("#notif-to").value || null;
+  const title = $("#notif-title").value.trim();
+  const body = $("#notif-body").value.trim();
+  if (!title) return;
+  const btn = e.target.querySelector('button[type="submit"]');
+  btn.disabled = true; btn.textContent = "بيتبعت…";
+  try {
+    const n = await rpc("send_gym_message", { p_member: to, p_title: title, p_body: body });
+    toast("اتبعت لـ " + (n || 0) + " عضو", "ok");
+    $("#notif-title").value = ""; $("#notif-body").value = "";
+    loadNotifs();
+  } catch (err) { toast("مش اتبعت: " + err.message, "bad"); }
+  btn.disabled = false; btn.textContent = "إرسال";
+}
+
+async function loadNotifs() {
+  const box = $("#notif-list");
+  if (!box || !S.gym) return;
+  box.innerHTML = "";
+  const form = $("#notif-send");
+  if (form && form.dataset.bound !== "1") { form.addEventListener("submit", sendNotif); form.dataset.bound = "1"; }
+  const ra = $("#notif-read-all");
+  if (ra && ra.dataset.bound !== "1") {
+    ra.dataset.bound = "1";
+    ra.onclick = async () => {
+      await api("notifications?gym_id=eq." + S.gym + "&audience=eq.owner&read_at=is.null", { method: "PATCH", body: { read_at: new Date().toISOString() } }).catch(() => {});
+      loadNotifs();
+    };
+  }
+  fillNotifMembers();
+  try {
+    const rows = await api("notifications?select=id,title,body,kind,read_at,created_at&gym_id=eq." + S.gym + "&audience=eq.owner&deleted_at=is.null&order=created_at.desc&limit=100");
+    if (!rows.length) { box.appendChild(emptyState("مفيش إشعارات", "أول ما يحصل حضور أو دفعة أو عضو جديد هتلاقيه هنا.")); refreshNotifBadge(); return; }
+    rows.forEach((n) => box.appendChild(notifRow(n, () => { loadNotifs(); refreshNotifBadge(); })));
+    refreshNotifBadge();
+  } catch (e) {
+    box.appendChild(emptyState("مش قادر أجيب الإشعارات", "اتأكد من النت وجرب تاني."));
+  }
+}
+
+async function loadMemberNotifs() {
+  const box = $("#mv-notifs");
+  if (!box || !MV) return;
+  box.innerHTML = "";
+  try {
+    const rows = await api("notifications?select=id,title,body,kind,read_at,created_at&member_id=eq." + MV.id + "&audience=eq.member&deleted_at=is.null&order=created_at.desc&limit=50");
+    if (!rows.length) { box.appendChild(el("p", "muted small", "مفيش إشعارات لسه — أول ما تسجل حضور أو تدفع هتلاقيها هنا.")); return; }
+    rows.forEach((n) => box.appendChild(notifRow(n, () => loadMemberNotifs())));
+  } catch (e) {
+    box.appendChild(el("p", "muted small", "مش قادر أجيب الإشعارات دلوقتي."));
+  }
+}
