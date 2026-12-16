@@ -330,7 +330,7 @@ async function loadMembers(q) {
   loadGuests();
   const box = $("#members-list");
   box.innerHTML = "";
-  let path = "members?select=id,member_no,barcode_value,full_name,name_en,phone,status&gym_id=eq." + S.gym + "&deleted_at=is.null&order=created_at.desc&limit=50";
+  let path = "members?select=id,member_no,barcode_value,full_name,name_en,phone,status,photo_path&gym_id=eq." + S.gym + "&deleted_at=is.null&order=created_at.desc&limit=50";
   if (q) path += "&or=(search_name.ilike.*" + encodeURIComponent(normalizeAr(q)) + "*,name_en.ilike.*" + encodeURIComponent(q) + "*,phone.ilike.*" + encodeURIComponent(q) + "*,barcode_value.ilike.*" + encodeURIComponent(q) + "*)";
   try {
     const res = await Promise.all([
@@ -350,6 +350,7 @@ async function loadMembers(q) {
       const row = el("div", "row");
       const av = el("span", "avatar", initialsOf(m.full_name));
       av.style.background = avatarColor(m.full_name);
+      paintAvatar(av, m.full_name, m.photo_path);
       row.appendChild(av);
       const who = el("div", "who");
       who.appendChild(el("span", "name", m.full_name));
@@ -1098,6 +1099,127 @@ document.addEventListener("DOMContentLoaded", () => {
   if ($("#receipt-print")) $("#receipt-print").addEventListener("click", () => window.print());
 });
 
+// ==================== صور الأعضاء ====================
+const PHOTO_CACHE = {};
+
+async function compressImage(file, max) {
+  const img = await new Promise((res, rej) => {
+    const i = new Image();
+    i.onload = () => res(i);
+    i.onerror = () => rej(new Error("الصورة مش مقروءة"));
+    i.src = URL.createObjectURL(file);
+  });
+  const lim = max || 700;
+  const scale = Math.min(1, lim / Math.max(img.width || lim, img.height || lim));
+  const w = Math.max(1, Math.round((img.width || lim) * scale));
+  const h = Math.max(1, Math.round((img.height || lim) * scale));
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(img, 0, 0, w, h);
+  const blob = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.82));
+  URL.revokeObjectURL(img.src);
+  return blob;
+}
+
+async function uploadMemberPhoto(member, file) {
+  const blob = await compressImage(file, 700);
+  if (!blob) throw new Error("تعذر تجهيز الصورة");
+  const path = S.gym + "/" + member.id + ".jpg";
+  const r = await fetch(SUPABASE_URL + "/storage/v1/object/member-photos/" + path, {
+    method: "POST",
+    headers: { apikey: API_KEY, Authorization: "Bearer " + S.token, "Content-Type": "image/jpeg", "x-upsert": "true", "cache-control": "3600" },
+    body: blob
+  });
+  if (!r.ok) throw new Error((await r.text()).slice(0, 140) || ("HTTP " + r.status));
+  await api("members?id=eq." + member.id, { method: "PATCH", body: { photo_path: path } });
+  delete PHOTO_CACHE[path];
+  return path;
+}
+
+async function photoUrl(path) {
+  if (!path) return null;
+  const hit = PHOTO_CACHE[path];
+  if (hit && hit.exp > Date.now() + 60000) return hit.url;
+  try {
+    const r = await fetch(SUPABASE_URL + "/storage/v1/object/sign/member-photos/" + path, {
+      method: "POST",
+      headers: apiHeaders(),
+      body: JSON.stringify({ expiresIn: 3600 })
+    });
+    if (!r.ok) return null;
+    const j = await r.json();
+    const url = SUPABASE_URL + (j.signedURL || j.signedUrl || "");
+    PHOTO_CACHE[path] = { url, exp: Date.now() + 3300000 };
+    return url;
+  } catch (e) { return null; }
+}
+
+async function paintAvatar(spanEl, name, photoPath) {
+  if (!spanEl) return;
+  spanEl.textContent = initialsOf(name);
+  spanEl.style.background = avatarColor(name);
+  if (!photoPath) return;
+  const url = await photoUrl(photoPath);
+  if (!url) return;
+  const img = document.createElement("img");
+  img.src = url;
+  img.alt = name || "";
+  spanEl.textContent = "";
+  spanEl.appendChild(img);
+}
+
+async function setMemberPhoto(file) {
+  if (!EDIT_MEMBER) return;
+  const msg = $("#me-photo-msg");
+  msg.textContent = "جارٍ رفع الصورة…";
+  try {
+    const path = await uploadMemberPhoto(EDIT_MEMBER, file);
+    EDIT_MEMBER.photo_path = path;
+    msg.textContent = "تم حفظ الصورة";
+    renderEditPhoto();
+    loadMembers();
+    audit("members", "update", EDIT_MEMBER.id, "تحديث صورة العضو", {});
+  } catch (e) { msg.textContent = "مش اترفعت: " + e.message; }
+}
+
+async function renderEditPhoto() {
+  const wrap = $("#me-photo-wrap");
+  if (!wrap) return;
+  wrap.innerHTML = "";
+  const path = EDIT_MEMBER && EDIT_MEMBER.photo_path;
+  const url = path ? await photoUrl(path) : null;
+  if (url) {
+    const img = document.createElement("img");
+    img.src = url;
+    img.alt = EDIT_MEMBER.full_name || "";
+    wrap.appendChild(img);
+    if ($("#me-photo-del")) $("#me-photo-del").classList.remove("hidden");
+  } else {
+    const ph = el("span", "photo-ph", initialsOf(EDIT_MEMBER ? EDIT_MEMBER.full_name : ""));
+    wrap.appendChild(ph);
+    if ($("#me-photo-del")) $("#me-photo-del").classList.add("hidden");
+  }
+}
+
+async function removeMemberPhoto() {
+  if (!EDIT_MEMBER) return;
+  try {
+    await fetch(SUPABASE_URL + "/storage/v1/object/member-photos/" + EDIT_MEMBER.photo_path, {
+      method: "DELETE", headers: { apikey: API_KEY, Authorization: "Bearer " + S.token }
+    });
+  } catch (e) { /* الملف ممكن يكون مش موجود */ }
+  try {
+    await api("members?id=eq." + EDIT_MEMBER.id, { method: "PATCH", body: { photo_path: null } });
+    EDIT_MEMBER.photo_path = null;
+    if ($("#me-photo-msg")) $("#me-photo-msg").textContent = "الصورة اتشالت";
+    renderEditPhoto();
+    loadMembers();
+  } catch (e) { if ($("#me-photo-msg")) $("#me-photo-msg").textContent = "مش اتشالت: " + e.message; }
+}
+
 // ==================== حساب العضو وشاشته ====================
 let MV = null;
 
@@ -1149,7 +1271,7 @@ function refreshAcctState() {
 
 async function loadMemberSelf() {
   if (!S.user || !S.user.id) return null;
-  const rows = await api("members?select=id,gym_id,full_name,name_en,member_no,phone,barcode_value,status,must_change_password,auth_user_id&auth_user_id=eq." + S.user.id + "&deleted_at=is.null").catch(() => []);
+  const rows = await api("members?select=id,gym_id,full_name,name_en,member_no,phone,barcode_value,status,must_change_password,auth_user_id,photo_path&auth_user_id=eq." + S.user.id + "&deleted_at=is.null").catch(() => []);
   return rows && rows.length ? rows[0] : null;
 }
 
@@ -1165,6 +1287,7 @@ async function enterMemberMode(m) {
   const av = $("#mv-avatar");
   av.textContent = initialsOf(m.full_name);
   av.style.background = avatarColor(m.full_name);
+  paintAvatar(av, m.full_name, m.photo_path);
   const pill = $("#mv-pill");
   pill.textContent = m.status === "banned" ? "موقوف" : "عضو";
   pill.className = "pill " + (m.status === "banned" ? "bad" : "ok");
@@ -1321,6 +1444,8 @@ let EDIT_MEMBER = null;
 
 function openMemberEdit(m) {
   EDIT_MEMBER = m;
+  if ($("#me-photo-msg")) $("#me-photo-msg").textContent = "";
+  renderEditPhoto();
   if ($("#me-acct-msg")) $("#me-acct-msg").textContent = "";
   if ($("#me-acct-pass")) $("#me-acct-pass").value = "";
   setTimeout(refreshAcctState, 0);
@@ -1356,6 +1481,8 @@ document.addEventListener("DOMContentLoaded", () => {
   if ($("#member-edit-form")) $("#member-edit-form").addEventListener("submit", saveMemberEdit);
   if ($("#me-cancel")) $("#me-cancel").addEventListener("click", () => $("#member-edit").classList.add("hidden"));
   if ($("#me-acct-create")) $("#me-acct-create").addEventListener("click", createMemberAccount);
+  if ($("#me-photo-file")) $("#me-photo-file").addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; if (f) setMemberPhoto(f); e.target.value = ""; });
+  if ($("#me-photo-del")) $("#me-photo-del").addEventListener("click", removeMemberPhoto);
   if ($("#mv-full")) $("#mv-full").addEventListener("click", openFullBarcode);
   if ($("#mv-fs-close")) $("#mv-fs-close").addEventListener("click", closeFullBarcode);
   if ($("#mv-pass-form")) $("#mv-pass-form").addEventListener("submit", memberChangePass);
