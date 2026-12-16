@@ -20,6 +20,12 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Generate app icon
+        run: |
+          python make_icons.py
+          copy icon.ico windows\icon.ico
+          dir windows\icon.ico
+
       - name: Install dependencies
         working-directory: windows
         run: npm install --no-audit --no-fund
@@ -46,8 +52,8 @@ jobs:
       - name: Publish release with installer
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: windows-v1.0.0
-          name: Gym App for Windows v1.0.0
+          tag_name: windows-v1.0.1
+          name: Gym App for Windows v1.0.1
           body: 'نسخة ويندوز من نظام إدارة الجيم. المثبّت غير موقّع، فويندوز هيطلع تحذير SmartScreen أول تشغيل — More info ثم Run anyway.'
           files: out/*.exe
           draft: false
