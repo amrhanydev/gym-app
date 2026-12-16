@@ -48,7 +48,7 @@ jobs:
         with:
           tag_name: windows-v1.0.0
           name: Gym App for Windows v1.0.0
-          body: نسخة ويندوز من نظام إدارة الجيم. المثبّت غير موقّع، فويندوز هيطلع تحذير SmartScreen أول تشغيل: More info ثم Run anyway.
+          body: 'نسخة ويندوز من نظام إدارة الجيم. المثبّت غير موقّع، فويندوز هيطلع تحذير SmartScreen أول تشغيل — More info ثم Run anyway.'
           files: out/*.exe
           draft: false
           prerelease: false
