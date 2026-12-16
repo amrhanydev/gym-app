@@ -1585,6 +1585,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // ==================== الإعدادات ====================
 async function loadSettings() {
+  loadWallets();
   const plans = await ensurePlans();
   const m = plans.find((p) => p.kind === "monthly");
   const sp = plans.find((p) => p.kind === "sessions");
@@ -2393,4 +2394,4 @@ async function renderRenewal() {
     body.appendChild(l1); body.appendChild(l2); body.appendChild(numLine);
     body.appendChild(l3); body.appendChild(l4); body.appendChild(send);
   } catch (e) { /* الكارت اختياري */ }
-}
+    }
