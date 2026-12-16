@@ -1,0 +1,33 @@
+{
+  "name": "gym-app-desktop",
+  "productName": "Gym App",
+  "version": "1.0.0",
+  "description": "نظام إدارة الجيم - نسخة ويندوز",
+  "main": "main.js",
+  "author": "Amr Hany",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "31.7.7",
+    "electron-builder": "24.13.3"
+  },
+  "build": {
+    "appId": "com.amrhanydev.gymapp",
+    "productName": "Gym App",
+    "files": ["main.js", "package.json"],
+    "directories": { "output": "dist" },
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Gym App",
+      "artifactName": "GymApp-Setup-${version}.${ext}"
+    }
+  }
+}
