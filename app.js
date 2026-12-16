@@ -1151,7 +1151,9 @@ async function photoUrl(path) {
     });
     if (!r.ok) return null;
     const j = await r.json();
-    const url = SUPABASE_URL + (j.signedURL || j.signedUrl || "");
+    let sp = j.signedURL || j.signedUrl || "";
+    if (sp && sp.indexOf("/storage/v1") !== 0) sp = "/storage/v1" + sp;
+    const url = SUPABASE_URL + sp;
     PHOTO_CACHE[path] = { url, exp: Date.now() + 3300000 };
     return url;
   } catch (e) { return null; }
