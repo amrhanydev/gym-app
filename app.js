@@ -1983,6 +1983,7 @@ async function loadNotifs() {
     };
   }
   fillNotifMembers();
+  bindPushBtn();
   try {
     const rows = await api("notifications?select=id,title,body,kind,read_at,created_at&gym_id=eq." + S.gym + "&audience=eq.owner&deleted_at=is.null&order=created_at.desc&limit=100");
     if (!rows.length) { box.appendChild(emptyState("مفيش إشعارات", "أول ما يحصل حضور أو دفعة أو عضو جديد هتلاقيه هنا.")); refreshNotifBadge(); return; }
@@ -1997,6 +1998,7 @@ async function loadMemberNotifs() {
   const box = $("#mv-notifs");
   if (!box || !MV) return;
   box.innerHTML = "";
+  bindPushBtn();
   try {
     const rows = await api("notifications?select=id,title,body,kind,read_at,created_at&member_id=eq." + MV.id + "&audience=eq.member&deleted_at=is.null&order=created_at.desc&limit=50");
     if (!rows.length) { box.appendChild(el("p", "muted small", "مفيش إشعارات لسه — أول ما تسجل حضور أو تدفع هتلاقيها هنا.")); return; }
@@ -2004,4 +2006,78 @@ async function loadMemberNotifs() {
   } catch (e) {
     box.appendChild(el("p", "muted small", "مش قادر أجيب الإشعارات دلوقتي."));
   }
+}
+
+
+// ==================== إشعارات الموبايل (Web Push) ====================
+const VAPID_PUBLIC = "BLwlkO9kxXX6wvKztU0ledEhryd3SFPyGG5dInbabJVyHo3XR2lCNR1wm0bRKP6XRnGMu8xmWdlgwJyNxkNlCC4";
+
+function b64ToU8(b64) {
+  const pad = "=".repeat((4 - (b64.length % 4)) % 4);
+  const s = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(s, (c) => c.charCodeAt(0));
+}
+
+async function pushStatus() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return "unsupported";
+  if (typeof Notification !== "undefined" && Notification.permission === "denied") return "denied";
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg ? await reg.pushManager.getSubscription() : null;
+    return sub ? "on" : "off";
+  } catch (e) { return "off"; }
+}
+
+async function paintPushBtn() {
+  const st = await pushStatus();
+  const label = st === "on" ? "الإشعارات شغالة على الجهاز ده"
+    : st === "denied" ? "الإشعارات مرفوضة من المتصفح"
+    : st === "unsupported" ? "المتصفح مش بيدعم الإشعارات"
+    : "تشغيل الإشعارات";
+  ["#push-on", "#push-on-mv"].forEach((sel) => {
+    const b = $(sel);
+    if (!b) return;
+    b.textContent = label;
+    b.disabled = (st === "on" || st === "denied" || st === "unsupported");
+  });
+}
+
+async function enablePush() {
+  try {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) { toast("المتصفح ده مش بيدعم الإشعارات", "warn"); return; }
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") { toast("الإشعارات مرفوضة — افتح إعدادات المتصفح واسمح بها", "warn"); paintPushBtn(); return; }
+    let reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) { await navigator.serviceWorker.register("./sw.js").catch(() => {}); }
+    reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(VAPID_PUBLIC) });
+    }
+    const j = sub.toJSON();
+    const row = {
+      endpoint: j.endpoint,
+      p256dh: j.keys.p256dh,
+      auth_key: j.keys.auth,
+      user_agent: (navigator.userAgent || "").slice(0, 180)
+    };
+    if (typeof MV !== "undefined" && MV) { row.gym_id = MV.gym_id; row.member_id = MV.id; }
+    else { row.gym_id = S.gym; row.profile_id = S.user && S.user.id; }
+    await api("push_subscriptions?on_conflict=endpoint", { method: "POST", body: row, prefer: "resolution=merge-duplicates,return=minimal" });
+    toast("تم تشغيل الإشعارات على الجهاز ده", "ok");
+    paintPushBtn();
+  } catch (e) {
+    toast("مش قدرت أشغل الإشعارات: " + (e.message || e), "bad");
+    paintPushBtn();
+  }
+}
+
+function bindPushBtn() {
+  ["#push-on", "#push-on-mv"].forEach((sel) => {
+    const b = $(sel);
+    if (!b || b.dataset.bound === "1") return;
+    b.dataset.bound = "1";
+    b.onclick = enablePush;
+  });
+  paintPushBtn();
 }
