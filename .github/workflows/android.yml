@@ -2,6 +2,9 @@ name: Build Android TWA
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/android.yml'
 
 permissions:
   contents: write
