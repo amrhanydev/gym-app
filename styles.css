@@ -636,3 +636,14 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
   font-size: 11px; font-weight: 700; font-style: normal;
   display: flex; align-items: center; justify-content: center;
 }
+
+/* ============================== فلاتر سريعة ============================== */
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 2px; }
+.chip {
+  font: inherit; font-size: 13px; line-height: 1;
+  padding: 8px 14px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line); background: #fff; color: var(--ink-2);
+  transition: background .15s, border-color .15s, color .15s;
+}
+.chip:hover { border-color: var(--brand-500); color: var(--brand-700); }
+.chip.active { background: var(--brand-600); border-color: var(--brand-600); color: #fff; }
