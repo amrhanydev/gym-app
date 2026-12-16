@@ -789,7 +789,9 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#m-search").addEventListener("input", (e) => loadMembers(e.target.value.trim()));
   $("#sub-disc").addEventListener("input", updateSubCalc);
   document.querySelectorAll(".js-logout").forEach((b) => { b.onclick = () => { localStorage.removeItem("gym_session"); location.reload(); }; });
-  boot();
+  const rb = document.getElementById("offline-retry");
+  if (rb) rb.onclick = retryConnection;
+  startApp();
 });
 
 // ==================== المدفوعات ====================
@@ -2143,4 +2145,70 @@ function bindPushBtn() {
     b.onclick = enablePush;
   });
   paintPushBtn();
+}
+
+
+// ==================== التحميل وعدم الاتصال ====================
+function showBoot(on) {
+  const b = document.getElementById("boot");
+  if (b) b.classList.toggle("hidden", !on);
+}
+
+function showOffline(on, hint) {
+  const o = document.getElementById("offline");
+  if (!o) return;
+  o.classList.toggle("hidden", !on);
+  if (hint != null) {
+    const h = document.getElementById("offline-hint");
+    if (h) h.textContent = hint;
   }
+}
+
+function looksOffline() {
+  return (typeof navigator !== "undefined" && navigator.onLine === false);
+}
+
+async function startApp() {
+  showOffline(false, "");
+  if (looksOffline()) {
+    showBoot(false);
+    showOffline(true, "الجهاز مش متصل بالنت دلوقتي.");
+    return;
+  }
+  showBoot(true);
+  const started = Date.now();
+  try {
+    await boot();
+  } catch (e) {
+    showBoot(false);
+    showOffline(true, looksOffline() ? "مفيش اتصال بالنت." : "مش قادر أوصل للسيرفر — جرّب تاني.");
+    return;
+  }
+  const left = 450 - (Date.now() - started);
+  if (left > 0) await new Promise((r) => setTimeout(r, left));
+  showBoot(false);
+}
+
+async function retryConnection() {
+  const btn = document.getElementById("offline-retry");
+  if (btn) { btn.disabled = true; btn.textContent = "بنجرب…"; }
+  try {
+    if (looksOffline()) {
+      showOffline(true, "لسه مفيش نت — جرّب تاني بعد شوية.");
+      return;
+    }
+    await startApp();
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "جرّب تاني"; }
+  }
+}
+
+window.addEventListener("offline", () => {
+  if (!document.getElementById("offline")) return;
+  showOffline(true, "النت فصل. أول ما يرجع هيكمّل لوحده.");
+});
+
+window.addEventListener("online", () => {
+  const o = document.getElementById("offline");
+  if (o && !o.classList.contains("hidden")) retryConnection();
+});
