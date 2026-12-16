@@ -1155,6 +1155,23 @@ async function photoUrl(path) {
   } catch (e) { return null; }
 }
 
+async function photoDataUrl(path) {
+  if (!path) return null;
+  try {
+    const r = await fetch(SUPABASE_URL + "/storage/v1/object/authenticated/member-photos/" + path, {
+      headers: { apikey: API_KEY, Authorization: "Bearer " + S.token }
+    });
+    if (!r.ok) return null;
+    const blob = await r.blob();
+    return await new Promise((res) => {
+      const fr = new FileReader();
+      fr.onload = () => res(fr.result);
+      fr.onerror = () => res(null);
+      fr.readAsDataURL(blob);
+    });
+  } catch (e) { return null; }
+}
+
 async function paintAvatar(spanEl, name, photoPath) {
   if (!spanEl) return;
   spanEl.textContent = initialsOf(name);
@@ -1819,7 +1836,7 @@ async function printMemberCard() {
   const m = EDIT_MEMBER;
   if (!m) return;
   await renderMemberCard();
-  const photoSrc = m.photo_path ? await photoUrl(m.photo_path) : null;
+  const photoSrc = m.photo_path ? await photoDataUrl(m.photo_path) : null;
   const w = window.open("", "_blank");
   if (!w) { toast("المتصفح منع فتح نافذة الطباعة", "bad"); return; }
   w.document.write(cardHtml(m, photoSrc));
