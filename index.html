@@ -126,6 +126,16 @@
   </header>
 
   <main>
+    <div class="card" id="wallet-card">
+      <h2 style="margin:0 0 6px">أرقام محافظ التحويل</h2>
+      <p class="muted small">العضو بيدفع على واحد من الأرقام دي عند التجديد. أي خانة تسيبها فاضية مش هتظهر له.</p>
+      <label>فودافون كاش<input id="w-vodafone" inputmode="tel" placeholder="01xxxxxxxxx"></label>
+      <label>أورنج كاش<input id="w-orange" inputmode="tel" placeholder="01xxxxxxxxx"></label>
+      <label>WE Pay<input id="w-we" inputmode="tel" placeholder="01xxxxxxxxx"></label>
+      <label>إنستا باي<input id="w-instapay" inputmode="tel" placeholder="01xxxxxxxxx أو IPA"></label>
+      <button class="btn primary" id="wallets-save" type="button">حفظ الأرقام</button>
+    </div>
+
     <!-- الإشعارات -->
     <section id="view-notifs" class="view hidden">
       <div class="card">
@@ -149,6 +159,11 @@
           </div>
         </div>
         <div id="notif-list" class="list"></div>
+      </div>
+      <div class="card">
+        <h2 style="margin:0 0 6px">طلبات التجديد</h2>
+        <p class="muted small">طلبات التحويل اللي مستنية موافقتك. الموافقة بتنشئ الاشتراك وتُسجّل الدفعة.</p>
+        <div id="rr-list" class="list"></div>
       </div>
     </section>
 
@@ -429,6 +444,11 @@
       </div>
       <div id="mv-notifs" class="list"></div>
     </div>
+    <div class="card hidden" id="mv-renew-card">
+      <h2 style="margin:0 0 6px">تجديد الاشتراك</h2>
+      <p class="muted small" id="mv-renew-sub">حوّل على المحفظة اللي تحت وارفع صورة التحويل، والچيم هيراجعها.</p>
+      <div id="mv-renew-body"></div>
+    </div>
   </main>
 </div>
 
@@ -582,6 +602,6 @@
 </div>
 
 <script src="jsbarcode.js?v=3"></script>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>
