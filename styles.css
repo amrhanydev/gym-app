@@ -647,3 +647,39 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
 }
 .chip:hover { border-color: var(--brand-500); color: var(--brand-700); }
 .chip.active { background: var(--brand-600); border-color: var(--brand-600); color: #fff; }
+
+
+/* ============================== التحميل وعدم الاتصال ============================== */
+.boot {
+  position: fixed; inset: 0; z-index: 9999;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  background: #F6F7FB;
+}
+.boot.hidden { display: none; }
+.boot-mark {
+  width: 74px; height: 74px; border-radius: 50%;
+  background: linear-gradient(140deg, #312E81, #4F46E5);
+  display: flex; align-items: center; justify-content: center; color: #fff;
+  box-shadow: 0 12px 26px rgba(49, 46, 129, .28);
+}
+.boot-mark svg { width: 38px; height: 38px; }
+.boot-bar { width: 150px; height: 4px; border-radius: 2px; background: #E2E8F0; overflow: hidden; }
+.boot-bar span { display: block; height: 100%; width: 40%; background: #4F46E5; border-radius: 2px; animation: bootslide 1.1s ease-in-out infinite; }
+@keyframes bootslide { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+.boot-txt { margin: 0; color: #64748B; font-size: 13px; }
+
+.offline { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 20px; background: #F6F7FB; }
+.offline.hidden { display: none; }
+.offline-card {
+  width: 100%; max-width: 380px; background: #fff; border: 1px solid #E2E8F0; border-radius: 18px;
+  padding: 26px 22px; text-align: center; box-shadow: 0 14px 34px rgba(15, 23, 42, .08);
+}
+.offline-ico {
+  width: 64px; height: 64px; border-radius: 50%; background: #EEF2FF; color: #4338CA;
+  display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px;
+}
+.offline-ico svg { width: 30px; height: 30px; }
+.offline-card h2 { margin: 0 0 8px; font-size: 18px; color: #0F172A; }
+.offline-card p { margin: 0 0 16px; font-size: 13.5px; color: #64748B; line-height: 1.75; }
+.offline-card .btn { width: 100%; }
+.offline-hint { min-height: 18px; margin: 10px 0 0 !important; font-size: 12.5px; color: #94A3B8; }
