@@ -603,3 +603,26 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
 .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .avatar img, .mv-head .avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
 .avatar { overflow: hidden; }
+
+/* بطاقة العضو */
+.card-preview-wrap { margin: 12px 0; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.member-card {
+  width: 340px; height: 214px; border-radius: 14px; padding: 12px 14px;
+  background: linear-gradient(140deg, #312E81 0%, #4338CA 55%, #4F46E5 100%);
+  color: #fff; display: flex; flex-direction: column; justify-content: space-between;
+  box-shadow: 0 10px 24px rgba(49,46,129,.28); position: relative; overflow: hidden;
+}
+.member-card::after { content: ""; position: absolute; inset-inline-start: -40px; bottom: -60px; width: 160px; height: 160px; border-radius: 50%; background: rgba(255,255,255,.07); }
+.mc-top { display: flex; align-items: center; justify-content: space-between; }
+.mc-brand { font-size: 12.5px; font-weight: 700; letter-spacing: .2px; }
+.mc-logo svg { width: 22px; height: 22px; color: #fff; opacity: .9; }
+.mc-body { display: flex; gap: 12px; align-items: center; }
+.mc-photo { width: 62px; height: 62px; border-radius: 12px; overflow: hidden; background: rgba(255,255,255,.16); display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; flex: none; }
+.mc-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mc-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.mc-name { font-size: 15px; font-weight: 700; }
+.mc-name-en { font-size: 11px; opacity: .85; }
+.mc-no { font-size: 11.5px; opacity: .9; letter-spacing: .5px; }
+.mc-bar { background: #fff; border-radius: 8px; padding: 5px 8px; display: flex; align-items: center; justify-content: center; }
+.mc-bar svg { width: 100%; height: 40px; }
+.mc-foot { display: flex; justify-content: space-between; font-size: 10.5px; opacity: .92; letter-spacing: .4px; }
