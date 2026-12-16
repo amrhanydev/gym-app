@@ -1,4 +1,4 @@
-const CACHE = "gym-app-shell-v1";
+const CACHE = "gym-app-shell-v2";
 const SHELL = ["./", "./index.html"];
 
 self.addEventListener("install", (e) => {
@@ -29,6 +29,38 @@ self.addEventListener("fetch", (e) => {
         if (shell) return shell;
       }
       return new Response("غير متصل", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    })
+  );
+});
+
+// ==================== إشعارات الويب بوش ====================
+self.addEventListener("push", (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (e) { d = { title: "إشعار", body: event.data ? event.data.text() : "" }; }
+  const title = d.title || "إشعار من الچيم";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: d.body || "",
+      icon: "./icon-192.png",
+      badge: "./icon-192.png",
+      dir: "rtl",
+      lang: "ar",
+      tag: d.id || undefined,
+      renotify: false,
+      data: { url: d.url || "./index.html" }
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || "./index.html";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if (c.url.indexOf("index.html") >= 0 || c.url.endsWith("/gym-app/")) { return c.focus(); }
+      }
+      return self.clients.openWindow(url);
     })
   );
 });
