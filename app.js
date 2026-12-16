@@ -793,7 +793,6 @@ async function openPayMember(m) {
   $("#pay-amount").value = "";
   $("#pay-note").value = "";
   $("#pay-msg").textContent = "";
-  $("#pay-inst").innerHTML = "";
   try {
     const subs = await api("subscriptions?select=id,kind,total_due,start_date,end_date,sessions_total&member_id=eq." + m.id + "&status=eq.active&order=start_date.desc&limit=1");
     PAY.sub = subs.length ? subs[0] : null;
