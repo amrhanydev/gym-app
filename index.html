@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 
@@ -79,6 +79,7 @@
       <button data-view="attendance"><svg><use href="#i-scan"></use></svg><span>حضور</span></button>
       <button data-view="payments"><svg><use href="#i-wallet"></use></svg><span>مدفوعات</span></button>
       <button data-view="alerts"><svg><use href="#i-bell"></use></svg><span>تنبيهات</span></button>
+      <button data-view="notifs"><svg><use href="#i-bell"></use></svg><span>إشعارات</span><i class="nav-badge hidden" id="nav-badge">0</i></button>
       <button data-view="settings"><svg><use href="#i-gear"></use></svg><span>الإعدادات</span></button>
     </nav>
     <div class="rail-foot">
@@ -104,6 +105,29 @@
   </header>
 
   <main>
+    <!-- الإشعارات -->
+    <section id="view-notifs" class="view hidden">
+      <div class="card">
+        <h2 style="margin:0 0 6px">إرسال رسالة</h2>
+        <p class="muted small">بتوصل للعضو على شاشته، وتفضل محفوظة في إشعاراته.</p>
+        <form id="notif-send">
+          <label>المستلم
+            <select id="notif-to"><option value="">كل الأعضاء</option></select>
+          </label>
+          <label>العنوان<input id="notif-title" maxlength="80" required placeholder="مثال: الچيم قافل يوم الجمعة"></label>
+          <label>النص<textarea id="notif-body" rows="3" maxlength="400" placeholder="اكتب التفاصيل"></textarea></label>
+          <button class="btn primary" type="submit">إرسال</button>
+        </form>
+      </div>
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <h2 style="margin:0">الإشعارات</h2>
+          <button class="btn ghost sm" id="notif-read-all" type="button">تحديد الكل كمقروء</button>
+        </div>
+        <div id="notif-list" class="list"></div>
+      </div>
+    </section>
+
     <!-- الأعضاء -->
     <section id="view-members" class="view">
       <div class="stats">
@@ -361,6 +385,10 @@
       <span class="bc-val" id="mv-barcode-val">—</span>
       <button class="btn primary" id="mv-full" type="button">اعرض الباركود ملء الشاشة</button>
     </div>
+    <div class="card">
+      <h2 style="margin:0 0 6px">إشعاراتي</h2>
+      <div id="mv-notifs" class="list"></div>
+    </div>
   </main>
 </div>
 
@@ -514,6 +542,6 @@
 </div>
 
 <script src="jsbarcode.js?v=3"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
