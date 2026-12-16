@@ -1,5 +1,5 @@
-const CACHE = "gym-app-shell-v2";
-const SHELL = ["./", "./index.html"];
+const CACHE = "gym-app-shell-v3";
+const SHELL = ["./", "./index.html", "./app.js", "./styles.css", "./jsbarcode.js", "./manifest.webmanifest", "./icon-192.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
