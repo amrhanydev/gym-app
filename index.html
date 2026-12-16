@@ -126,16 +126,6 @@
   </header>
 
   <main>
-    <div class="card" id="wallet-card">
-      <h2 style="margin:0 0 6px">أرقام محافظ التحويل</h2>
-      <p class="muted small">العضو بيدفع على واحد من الأرقام دي عند التجديد. أي خانة تسيبها فاضية مش هتظهر له.</p>
-      <label>فودافون كاش<input id="w-vodafone" inputmode="tel" placeholder="01xxxxxxxxx"></label>
-      <label>أورنج كاش<input id="w-orange" inputmode="tel" placeholder="01xxxxxxxxx"></label>
-      <label>WE Pay<input id="w-we" inputmode="tel" placeholder="01xxxxxxxxx"></label>
-      <label>إنستا باي<input id="w-instapay" inputmode="tel" placeholder="01xxxxxxxxx أو IPA"></label>
-      <button class="btn primary" id="wallets-save" type="button">حفظ الأرقام</button>
-    </div>
-
     <!-- الإشعارات -->
     <section id="view-notifs" class="view hidden">
       <div class="card">
@@ -356,6 +346,17 @@
         <button class="btn primary" type="submit">حفظ الأسعار</button>
         <p class="err" id="prices-msg"></p>
       </form>
+
+    <div class="card" id="wallet-card">
+      <h2 style="margin:0 0 6px">أرقام محافظ التحويل</h2>
+      <p class="muted small">العضو بيدفع على واحد من الأرقام دي عند التجديد. أي خانة تسيبها فاضية مش هتظهر له.</p>
+      <label>فودافون كاش<input id="w-vodafone" inputmode="tel" placeholder="01xxxxxxxxx"></label>
+      <label>أورنج كاش<input id="w-orange" inputmode="tel" placeholder="01xxxxxxxxx"></label>
+      <label>WE Pay<input id="w-we" inputmode="tel" placeholder="01xxxxxxxxx"></label>
+      <label>إنستا باي<input id="w-instapay" inputmode="tel" placeholder="01xxxxxxxxx أو IPA"></label>
+      <button class="btn primary" id="wallets-save" type="button">حفظ الأرقام</button>
+    </div>
+
 
       <form class="card form-card" id="profile-form">
         <h2><svg class="h-ico"><use href="#i-users"></use></svg> بياناتي</h2>
@@ -602,6 +603,6 @@
 </div>
 
 <script src="jsbarcode.js?v=3"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
