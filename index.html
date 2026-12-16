@@ -122,7 +122,10 @@
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
           <h2 style="margin:0">الإشعارات</h2>
-          <button class="btn ghost sm" id="notif-read-all" type="button">تحديد الكل كمقروء</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn ghost sm" id="push-on" type="button">تشغيل الإشعارات</button>
+            <button class="btn ghost sm" id="notif-read-all" type="button">تحديد الكل كمقروء</button>
+          </div>
         </div>
         <div id="notif-list" class="list"></div>
       </div>
@@ -386,7 +389,10 @@
       <button class="btn primary" id="mv-full" type="button">اعرض الباركود ملء الشاشة</button>
     </div>
     <div class="card">
-      <h2 style="margin:0 0 6px">إشعاراتي</h2>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <h2 style="margin:0 0 6px">إشعاراتي</h2>
+        <button class="btn ghost sm" id="push-on-mv" type="button">تشغيل الإشعارات</button>
+      </div>
       <div id="mv-notifs" class="list"></div>
     </div>
   </main>
@@ -542,6 +548,6 @@
 </div>
 
 <script src="jsbarcode.js?v=3"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
