@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=3">
+<link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
 
@@ -418,7 +418,29 @@
       <button class="btn ghost sm" type="button" id="me-acct-create">إنشاء حساب للعضو</button>
       <p class="err" id="me-acct-msg"></p>
     </div>
-    <div class="barcode-box">
+    <div class="card-preview-wrap">
+      <div class="member-card" id="me-card">
+        <div class="mc-top">
+          <span class="mc-brand" id="mc-brand">إدارة الجيم</span>
+          <span class="mc-logo"><svg><use href="#i-dumbbell"></use></svg></span>
+        </div>
+        <div class="mc-body">
+          <div class="mc-photo" id="mc-photo"><span id="mc-photo-ph">م</span></div>
+          <div class="mc-info">
+            <strong class="mc-name" id="mc-name">—</strong>
+            <span class="mc-name-en" id="mc-name-en"></span>
+            <span class="mc-no" id="mc-no">—</span>
+          </div>
+        </div>
+        <div class="mc-bar"><svg id="mc-barcode"></svg></div>
+        <div class="mc-foot">
+          <span id="mc-barval">—</span>
+          <span id="mc-exp">—</span>
+        </div>
+      </div>
+      <button class="btn ghost sm" type="button" id="me-print">طباعة بطاقة العضو</button>
+    </div>
+    <div class="barcode-box hidden">
       <svg id="me-barcode"></svg>
       <span class="bc-val" id="me-barcode-val"></span>
       <button class="btn ghost sm" type="button" id="me-print">طباعة بطاقة العضو</button>
@@ -492,6 +514,6 @@
 </div>
 
 <script src="jsbarcode.js?v=3"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
