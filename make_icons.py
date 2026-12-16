@@ -91,7 +91,16 @@ def save(path, size, circle=True, logo_scale=1.0):
     write_png(path, size, size, render(size, circle, logo_scale))
     print("wrote", path)
 
+def write_ico(path, png_path, size):
+    png = open(png_path, "rb").read()
+    header = struct.pack("<HHH", 0, 1, 1)
+    entry = struct.pack("<BBBBHHII", 0 if size >= 256 else size, 0 if size >= 256 else size, 0, 0, 1, 32, len(png), 22)
+    open(path, "wb").write(header + entry + png)
+    print("wrote", path)
+
 save("icon-192.png", 192, True)
 save("icon-512.png", 512, True)
 save("icon-maskable-512.png", 512, False, 0.72)
 save("apple-touch-icon-180.png", 180, False, 0.82)
+save("icon-256.png", 256, True)
+write_ico("icon.ico", "icon-256.png", 256)
