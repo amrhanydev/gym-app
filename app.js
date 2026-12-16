@@ -637,10 +637,10 @@ async function loadStats() {
     const today = localToday();
     const res = await Promise.all([
       countRows("attendance?select=id&gym_id=eq." + S.gym + "&local_date=eq." + today + "&status=eq.allowed"),
-      api("subscriptions?select=total_due&gym_id=eq." + S.gym + "&created_at=gte." + today),
+      api("payments?select=amount&gym_id=eq." + S.gym + "&status=eq.posted&paid_at=gte." + today + "T00:00:00"),
       countRows("subscriptions?select=id&gym_id=eq." + S.gym + "&status=eq.active&end_date=gte." + today + "&end_date=lte." + addDays(7))
     ]);
-    const money = (res[1] || []).reduce((a, r) => a + (r.total_due || 0), 0) / 100;
+    const money = (res[1] || []).reduce((a, r) => a + (r.amount || 0), 0);
     const put = (sel, v) => { const e = $(sel); if (e) e.textContent = v; };
     put("#stat-in", res[0] == null ? "—" : res[0].toLocaleString("en-US"));
     put("#stat-rev", money.toLocaleString("en-US") + " ج");
@@ -2143,4 +2143,4 @@ function bindPushBtn() {
     b.onclick = enablePush;
   });
   paintPushBtn();
-  }
+}
