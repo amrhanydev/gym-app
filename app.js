@@ -1142,19 +1142,15 @@ async function uploadMemberPhoto(member, file) {
 async function photoUrl(path) {
   if (!path) return null;
   const hit = PHOTO_CACHE[path];
-  if (hit && hit.exp > Date.now() + 60000) return hit.url;
+  if (hit) return hit;
   try {
-    const r = await fetch(SUPABASE_URL + "/storage/v1/object/sign/member-photos/" + path, {
-      method: "POST",
-      headers: apiHeaders(),
-      body: JSON.stringify({ expiresIn: 3600 })
+    const r = await fetch(SUPABASE_URL + "/storage/v1/object/authenticated/member-photos/" + path, {
+      headers: { apikey: API_KEY, Authorization: "Bearer " + S.token }
     });
     if (!r.ok) return null;
-    const j = await r.json();
-    let sp = j.signedURL || j.signedUrl || "";
-    if (sp && sp.indexOf("/storage/v1") !== 0) sp = "/storage/v1" + sp;
-    const url = SUPABASE_URL + sp;
-    PHOTO_CACHE[path] = { url, exp: Date.now() + 3300000 };
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    PHOTO_CACHE[path] = url;
     return url;
   } catch (e) { return null; }
 }
