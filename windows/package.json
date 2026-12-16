@@ -1,7 +1,7 @@
 {
   "name": "gym-app-desktop",
   "productName": "Gym App",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "نظام إدارة الجيم - نسخة ويندوز",
   "main": "main.js",
   "author": "Amr Hany",
@@ -17,10 +17,23 @@
   "build": {
     "appId": "com.amrhanydev.gymapp",
     "productName": "Gym App",
-    "files": ["main.js", "package.json"],
-    "directories": { "output": "dist" },
+    "files": [
+      "main.js",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }]
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icon.ico"
     },
     "nsis": {
       "oneClick": false,
