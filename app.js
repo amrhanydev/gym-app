@@ -230,7 +230,7 @@ function show(view) {
   if (view === "attendance") prepareAttendance();
   if (view === "payments") { loadPayments(); setPayPanel(false); }
   if (view === "alerts") loadAlerts();
-  if (view === "notifs") loadNotifs();
+  if (view === "notifs") { loadNotifs(); loadRenewals(); }
 }
 
 async function boot() {
@@ -1400,6 +1400,7 @@ async function enterMemberMode(m) {
     $("#mv-balance").textContent = egp(fin.balance);
   } catch (e) { /* تفاصيل الاشتراك تحسينية */ }
   loadMemberNotifs();
+  renderRenewal();
 }
 
 async function memberChangePass(e) {
@@ -2212,3 +2213,184 @@ window.addEventListener("online", () => {
   const o = document.getElementById("offline");
   if (o && !o.classList.contains("hidden")) retryConnection();
 });
+
+
+// ==================== محافظ التحويل وطلبات التجديد ====================
+const WALLET_LABELS = { vodafone: "فودافون كاش", orange: "أورنج كاش", we: "WE Pay", instapay: "إنستا باي" };
+const WALLET_KEYS = ["vodafone", "orange", "we", "instapay"];
+
+async function loadWallets() {
+  const btn = $("#wallets-save");
+  if (btn && btn.dataset.bound !== "1") {
+    btn.dataset.bound = "1";
+    btn.onclick = saveWallets;
+  }
+  try {
+    const rows = await api("gym_settings?select=wallets&gym_id=eq." + S.gym + "&limit=1");
+    const w = (rows[0] && rows[0].wallets) || {};
+    WALLET_KEYS.forEach((k) => { const e = $("#w-" + k); if (e) e.value = w[k] || ""; });
+  } catch (e) { /* تحسيني */ }
+}
+
+async function saveWallets() {
+  const wallets = {};
+  WALLET_KEYS.forEach((k) => {
+    const e = $("#w-" + k);
+    const v = e ? e.value.trim() : "";
+    if (v) wallets[k] = v;
+  });
+  try {
+    await api("gym_settings?gym_id=eq." + S.gym, { method: "PATCH", body: { wallets: wallets } });
+    toast("تم حفظ أرقام المحافظ", "ok");
+  } catch (e) { toast("مش اتحفظ: " + e.message, "bad"); }
+}
+
+async function proofUrl(path) {
+  if (!path) return null;
+  try {
+    const r = await fetch(SUPABASE_URL + "/storage/v1/object/authenticated/renewal-proofs/" + path, {
+      headers: { apikey: API_KEY, Authorization: "Bearer " + S.token }
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return URL.createObjectURL(await r.blob());
+  } catch (e) { toast("مش قادر أفتح صورة التحويل", "bad"); return null; }
+}
+
+async function loadRenewals() {
+  const box = $("#rr-list");
+  if (!box || !S.gym) return;
+  box.innerHTML = "";
+  try {
+    const rows = await api("renewal_requests?select=id,member_id,wallet_kind,wallet_number,amount,proof_path,note,status,created_at,reject_reason&gym_id=eq." + S.gym + "&deleted_at=is.null&order=created_at.desc&limit=50");
+    if (!rows.length) { box.appendChild(el("p", "muted small", "مفيش طلبات تجديد لسه.")); return; }
+    const ids = [...new Set(rows.map((r) => r.member_id))];
+    const mem = ids.length ? await api("members?select=id,full_name,phone&id=in.(" + ids.join(",") + ")").catch(() => []) : [];
+    const nameOf = {}; (mem || []).forEach((m) => { nameOf[m.id] = m.full_name + " · " + m.phone; });
+    rows.forEach((r) => {
+      const row = el("div", "row");
+      const who = el("div", "who");
+      who.appendChild(el("span", "name", nameOf[r.member_id] || "عضو"));
+      who.appendChild(el("span", "meta", (WALLET_LABELS[r.wallet_kind] || r.wallet_kind) + " · " + r.wallet_number + " · " + egp(r.amount) + " · " + notifWhen(r.created_at)));
+      if (r.note) who.appendChild(el("span", "meta", "ملاحظة العضو: " + r.note));
+      if (r.status === "rejected" && r.reject_reason) who.appendChild(el("span", "meta", "سبب الرفض: " + r.reject_reason));
+      row.appendChild(who);
+      if (r.proof_path) {
+        const b = el("button", "btn ghost sm", "صورة التحويل");
+        b.onclick = async (ev) => { ev.stopPropagation(); const u = await proofUrl(r.proof_path); if (u) window.open(u, "_blank"); };
+        row.appendChild(b);
+      }
+      if (r.status === "pending") {
+        const ok = el("button", "btn primary sm", "موافقة");
+        ok.onclick = async (ev) => {
+          ev.stopPropagation();
+          ok.disabled = true; ok.textContent = "…";
+          try {
+            await rpc("review_renewal", { p_id: r.id, p_approve: true, p_reason: null });
+            toast("تم التجديد وتسجيل الدفعة", "ok");
+            loadRenewals(); refreshNotifBadge();
+          } catch (e) { toast("مش قدرت: " + e.message, "bad"); ok.disabled = false; ok.textContent = "موافقة"; }
+        };
+        const no = el("button", "btn ghost sm", "رفض");
+        no.onclick = async (ev) => {
+          ev.stopPropagation();
+          const why = window.prompt("سبب الرفض (اختياري)") || "";
+          try {
+            await rpc("review_renewal", { p_id: r.id, p_approve: false, p_reason: why });
+            toast("اترفض", "warn");
+            loadRenewals();
+          } catch (e) { toast("مش قدرت: " + e.message, "bad"); }
+        };
+        row.appendChild(ok);
+        row.appendChild(no);
+      } else {
+        row.appendChild(el("span", "pill " + (r.status === "approved" ? "ok" : "bad"), r.status === "approved" ? "تم" : "مرفوض"));
+      }
+      box.appendChild(row);
+    });
+  } catch (e) {
+    box.appendChild(el("p", "muted small", "مش قادر أجيب الطلبات: " + e.message));
+  }
+}
+
+async function uploadRenewalProof(file) {
+  const blob = await compressImage(file, 1000);
+  if (!blob) throw new Error("تعذر تجهيز الصورة");
+  const path = MV.gym_id + "/" + MV.id + "/" + newId() + ".jpg";
+  const r = await fetch(SUPABASE_URL + "/storage/v1/object/renewal-proofs/" + path, {
+    method: "POST",
+    headers: { apikey: API_KEY, Authorization: "Bearer " + S.token, "Content-Type": "image/jpeg", "cache-control": "3600" },
+    body: blob
+  });
+  if (!r.ok) throw new Error((await r.text()).slice(0, 140) || ("HTTP " + r.status));
+  return path;
+}
+
+async function renderRenewal() {
+  const card = $("#mv-renew-card");
+  const body = $("#mv-renew-body");
+  const sub = $("#mv-renew-sub");
+  if (!card || !body || !MV) return;
+  card.classList.add("hidden");
+  body.innerHTML = "";
+  try {
+    const pend = await api("renewal_requests?select=id&member_id=eq." + MV.id + "&status=eq.pending&deleted_at=is.null&limit=1").catch(() => []);
+    if (pend && pend.length) {
+      card.classList.remove("hidden");
+      sub.textContent = "طلبك وصل ومستني موافقة الچيم.";
+      return;
+    }
+    const subs = await api("subscriptions?select=id,end_date,status,kind&member_id=eq." + MV.id + "&status=eq.active&order=end_date.desc&limit=1").catch(() => []);
+    const today = localToday();
+    const active = (subs || []).find((x) => x.end_date >= today);
+    if (active) { return; }  // لسه مشترك — مفيش داعي لكارت التجديد
+    const plans = await api("membership_plans?select=id,name,kind,price,duration_days,session_count&gym_id=eq." + MV.gym_id + "&is_active=eq.true&order=sort_order.asc").catch(() => []);
+    const st = await api("gym_settings?select=wallets&gym_id=eq." + MV.gym_id + "&limit=1").catch(() => []);
+    const wallets = (st[0] && st[0].wallets) || {};
+    const avail = WALLET_KEYS.filter((k) => wallets[k]);
+    if (!avail.length) { return; }  // الچيم لسه مضبطش أرقام
+    card.classList.remove("hidden");
+    sub.textContent = "اشتراكك انتهى. اختار الخطة والمحفظة، حوّل المبلغ، وارفع صورة التحويل.";
+
+    const planSel = el("select");
+    (plans || []).forEach((p) => {
+      const o = el("option", null, p.name + " — " + egp(p.price));
+      o.value = p.id;
+      planSel.appendChild(o);
+    });
+    const walSel = el("select");
+    avail.forEach((k) => { const o = el("option", null, WALLET_LABELS[k]); o.value = k; walSel.appendChild(o); });
+    const numLine = el("p", "muted small");
+    const paintNum = () => { numLine.textContent = "حوّل على: " + WALLET_LABELS[walSel.value] + " — " + (wallets[walSel.value] || ""); };
+    walSel.onchange = paintNum;
+    paintNum();
+
+    const fileInput = document.createElement("input");
+    fileInput.type = "file";
+    fileInput.accept = "image/*";
+    const noteInput = document.createElement("input");
+    noteInput.placeholder = "ملاحظة (اختياري)";
+    const send = el("button", "btn primary", "إرسال طلب التجديد");
+    send.type = "button";
+    send.onclick = async () => {
+      if (!fileInput.files || !fileInput.files[0]) { toast("ارفع صورة التحويل الأول", "warn"); return; }
+      send.disabled = true; send.textContent = "بيتبعت…";
+      try {
+        const path = await uploadRenewalProof(fileInput.files[0]);
+        await rpc("member_request_renewal", { p_plan: planSel.value, p_wallet: walSel.value, p_proof: path, p_note: noteInput.value.trim() || null });
+        toast("تم إرسال الطلب — مستني موافقة الچيم", "ok");
+        renderRenewal();
+        loadMemberNotifs();
+      } catch (e) {
+        toast("مش اتبعت: " + e.message, "bad");
+        send.disabled = false; send.textContent = "إرسال طلب التجديد";
+      }
+    };
+
+    const l1 = el("label", null, "الخطة"); l1.appendChild(planSel);
+    const l2 = el("label", null, "المحفظة"); l2.appendChild(walSel);
+    const l3 = el("label", null, "صورة التحويل"); l3.appendChild(fileInput);
+    const l4 = el("label", null, "ملاحظة"); l4.appendChild(noteInput);
+    body.appendChild(l1); body.appendChild(l2); body.appendChild(numLine);
+    body.appendChild(l3); body.appendChild(l4); body.appendChild(send);
+  } catch (e) { /* الكارت اختياري */ }
+}
