@@ -4,11 +4,8 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - '.github/workflows/android.yml'
       - 'android/**'
-
-permissions:
-  contents: write
+      - '.github/workflows/android.yml'
 
 jobs:
   build:
@@ -16,27 +13,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Generate PNG icons
-        run: |
-          python3 -m pip install --quiet pillow
-          python3 make_icons.py
-
-      - name: Commit icons if changed
-        run: |
-          git config user.name "gym-app-bot"
-          git config user.email "bot@users.noreply.github.com"
-          git add icon-192.png icon-512.png
-          if git diff --cached --quiet; then
-            echo "no icon changes"
-          else
-            git commit -m "chore: update app icons"
-            git push
-          fi
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Set up Gradle 8.7
+        run: |
+          curl -sSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
+          unzip -q /tmp/gradle.zip -d /opt/gradle-home
+          echo "/opt/gradle-home/gradle-8.7/bin" >> $GITHUB_PATH
+          /opt/gradle-home/gradle-8.7/bin/gradle --version | head -20
 
       - name: Decode keystore
         run: |
@@ -53,22 +40,28 @@ jobs:
         env:
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
         run: |
+          set -o pipefail
           cd android
-          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tail -120
+          gradle assembleRelease --no-daemon --stacktrace > ../build.log 2>&1 || true
+          {
+            echo '### Gradle output (last 150 lines)'
+            echo '```'
+            tail -150 ../build.log
+            echo '```'
+          } >> $GITHUB_STEP_SUMMARY
+          grep -q "BUILD SUCCESSFUL" ../build.log
 
       - name: Collect APK
         run: |
-          echo "--- apk files found ---"
-          find . -name "*.apk" -type f -print || true
+          echo "--- release dir ---"
+          ls -l android/build/outputs/apk/release/ || true
           mkdir -p out
-          find . -name "*.apk" -type f -exec cp {} out/ \; || true
+          cp android/build/outputs/apk/release/*.apk out/ 2>/dev/null || true
           echo "--- out ---"
-          ls -la out || true
+          ls -la out
 
       - uses: actions/upload-artifact@v4
         with:
           name: gym-app-apk
-          path: |
-            out/*.apk
-            android/**/*.apk
+          path: out/*.apk
           if-no-files-found: error
