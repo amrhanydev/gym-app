@@ -1,11 +1,11 @@
-# build trigger v2
-name: Build Android TWA
+name: Build Android APK
 
 on:
   workflow_dispatch:
   push:
     paths:
       - '.github/workflows/android.yml'
+      - 'android/**'
 
 permissions:
   contents: write
@@ -33,50 +33,37 @@ jobs:
             git push
           fi
 
-      - name: Wait for icons to be live
-        run: |
-          for i in $(seq 1 40); do
-            if curl -sf -o /dev/null https://amrhanydev.github.io/gym-app/icon-512.png; then
-              echo "icons live"
-              exit 0
-            fi
-            echo "waiting for pages ($i)"
-            sleep 15
-          done
-          echo "icons never went live"
-          exit 1
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Install bubblewrap
-        run: npm install -g @bubblewrap/cli
-
       - name: Decode keystore
         run: |
-          echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > android.keystore
-          ls -l android.keystore
+          echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > android/android.keystore
+          ls -l android/android.keystore
 
-      - name: Build signed APK
-        env:
-          BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASS }}
-          BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.KEYSTORE_PASS }}
+      - name: Put launcher icon
         run: |
-          yes | bubblewrap build --skipPwaValidation
+          mkdir -p android/src/main/res/mipmap-xhdpi
+          cp icon-192.png android/src/main/res/mipmap-xhdpi/ic_launcher.png
+          ls -l android/src/main/res/mipmap-xhdpi
 
-      - name: List outputs
-        run: ls -la *.apk *.aab || true
+      - name: Build release APK
+        env:
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          cd android
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tail -120
+
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          find android/build/outputs -name "*.apk" -exec cp {} out/ \;
+          ls -la out
 
       - uses: actions/upload-artifact@v4
         with:
           name: gym-app-apk
-          path: |
-            *.apk
-            *.aab
+          path: out/*.apk
           if-no-files-found: error
