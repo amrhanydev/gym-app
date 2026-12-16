@@ -530,6 +530,12 @@ async function createSub(e) {
   }
   const fin = await memberFin(memberId);
   if (fin.endedWithBalance) return toast("فترته خلصت وعليه " + egp(fin.balance) + " من " + egp(fin.due) + " — لازم يسدد قبل اشتراك جديد", "bad");
+  if (kind === "monthly") {
+    const running = await api("subscriptions?select=id,end_date&gym_id=eq." + S.gym + "&member_id=eq." + memberId + "&kind=eq.monthly&status=eq.active&deleted_at=is.null&end_date=gte." + localToday() + "&order=end_date.desc&limit=1").catch(() => []);
+    if (running && running.length) {
+      return toast("عنده اشتراك شهري ساري لحد " + running[0].end_date + " — مينفعش اشتراك شهري تاني قبل كده", "bad");
+    }
+  }
   const mode = ($("#sub-mode") && $("#sub-mode").value) || "paid";
   const disc = Math.round(base * subDiscountPct() / 100);
   const end = new Date();
