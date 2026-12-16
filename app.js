@@ -330,7 +330,24 @@ function markPicked(name) {
   c.textContent = name ? ("العضو المختار: " + name) : "اختار عضو من شاشة الأعضاء الأول";
   c.classList.toggle("on", !!name);
 }
+let MEM_FILTER = "all";
+let MEM_CACHE = null;
+
+function bindMemberFilters() {
+  const box = $("#m-filters");
+  if (!box || box.dataset.bound === "1") return;
+  box.dataset.bound = "1";
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest(".chip");
+    if (!b) return;
+    MEM_FILTER = b.dataset.f || "all";
+    box.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c === b));
+    renderMembers();
+  });
+}
+
 async function loadMembers(q) {
+  bindMemberFilters();
   loadGuests();
   const box = $("#members-list");
   box.innerHTML = "";
@@ -344,33 +361,58 @@ async function loadMembers(q) {
     const rows = res[0] || [];
     const byMember = {};
     (res[1] || []).forEach((x) => { byMember[x.member_id] = x; });
-    if (!rows.length) {
-      box.appendChild(q ? emptyState("مفيش نتايج للبحث", "جرّب اسم تاني أو رقم موبايل.") : emptyState("مفيش أعضاء لسه", "أضف أول عضو من الفورم اللي تحت."));
-      return;
-    }
-    const today = localToday();
-    const week = addDays(7);
-    rows.forEach((m) => {
-      const row = el("div", "row");
-      const av = el("span", "avatar", initialsOf(m.full_name));
-      av.style.background = avatarColor(m.full_name);
-      paintAvatar(av, m.full_name, m.photo_path);
-      row.appendChild(av);
-      const who = el("div", "who");
-      who.appendChild(el("span", "name", m.full_name));
-      who.appendChild(el("span", "meta", (m.name_en ? m.name_en + " · " : "") + m.phone + " · " + m.member_no));
-      row.appendChild(who);
-      row.appendChild(el("div", "member-barcode", m.barcode_value || ""));
-      row.appendChild(memberPill(m, byMember[m.id], today, week));
-      const b = el("button", "btn ghost sm", "اشتراك");
-      b.onclick = (ev) => { ev.stopPropagation(); $("#sub-member").value = m.id; markPicked(m.full_name); show("subs"); };
-      row.appendChild(b);
-      row.classList.add("clickable");
-      row.onclick = () => openMemberEdit(m);
-      box.appendChild(row);
-    });
+    MEM_CACHE = { rows: rows, byMember: byMember, q: q || "" };
+    renderMembers();
   } catch (e) { box.appendChild(emptyState("تعذر تحميل الأعضاء", e.message)); }
 }
+
+function renderMembers() {
+  const box = $("#members-list");
+  if (!box) return;
+  box.innerHTML = "";
+  if (!MEM_CACHE) return;
+  const rows = MEM_CACHE.rows;
+  const byMember = MEM_CACHE.byMember;
+  const q = MEM_CACHE.q;
+  const today = localToday();
+  const week = addDays(7);
+  const filtered = rows.filter((m) => {
+    const sub = byMember[m.id];
+    if (MEM_FILTER === "active") return !!sub && sub.end_date >= today && m.status !== "banned";
+    if (MEM_FILTER === "soon") return !!sub && sub.end_date >= today && sub.end_date <= week;
+    if (MEM_FILTER === "expired") return !!sub && sub.end_date < today;
+    if (MEM_FILTER === "none") return !sub;
+    return true;
+  });
+  if (!rows.length) {
+    box.appendChild(q ? emptyState("مفيش نتايج للبحث", "جرّب اسم تاني أو رقم موبايل.") : emptyState("مفيش أعضاء لسه", "أضف أول عضو من الفورم اللي تحت."));
+    return;
+  }
+  if (!filtered.length) {
+    box.appendChild(emptyState("مفيش أعضاء في الفلتر ده", "جرّب فلتر تاني."));
+    return;
+  }
+  filtered.forEach((m) => {
+    const row = el("div", "row");
+    const av = el("span", "avatar", initialsOf(m.full_name));
+    av.style.background = avatarColor(m.full_name);
+    paintAvatar(av, m.full_name, m.photo_path);
+    row.appendChild(av);
+    const who = el("div", "who");
+    who.appendChild(el("span", "name", m.full_name));
+    who.appendChild(el("span", "meta", (m.name_en ? m.name_en + " · " : "") + m.phone + " · " + m.member_no));
+    row.appendChild(who);
+    row.appendChild(el("div", "member-barcode", m.barcode_value || ""));
+    row.appendChild(memberPill(m, byMember[m.id], today, week));
+    const b = el("button", "btn ghost sm", "اشتراك");
+    b.onclick = (ev) => { ev.stopPropagation(); $("#sub-member").value = m.id; markPicked(m.full_name); show("subs"); };
+    row.appendChild(b);
+    row.classList.add("clickable");
+    row.onclick = () => openMemberEdit(m);
+    box.appendChild(row);
+  });
+}
+
 async function addMember(e) {
   e.preventDefault();
   const name = $("#m-name").value.trim();
@@ -899,11 +941,32 @@ function showReceipt(p) {
   $("#receipt").classList.remove("hidden");
 }
 
+let PAY_RANGE = "all";
+
+function bindPayFilters() {
+  const box = $("#pay-filters");
+  if (!box || box.dataset.bound === "1") return;
+  box.dataset.bound = "1";
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest(".chip");
+    if (!b) return;
+    PAY_RANGE = b.dataset.r || "all";
+    box.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c === b));
+    loadPayments();
+  });
+}
+
 async function loadPayments() {
+  bindPayFilters();
   const box = $("#pay-list");
   box.innerHTML = "";
+  let range = "";
+  if (PAY_RANGE === "today") range = "&paid_at=gte." + localToday() + "T00:00:00";
+  else if (PAY_RANGE === "week") range = "&paid_at=gte." + addDays(-6) + "T00:00:00";
+  else if (PAY_RANGE === "month") range = "&paid_at=gte." + localToday().slice(0, 7) + "-01T00:00:00";
+  const limit = PAY_RANGE === "all" ? 20 : 100;
   try {
-    const rows = await api("payments?select=id,receipt_no,amount,method,paid_at,member_id,subscription_id,status&gym_id=eq." + S.gym + "&order=paid_at.desc&limit=20");
+    const rows = await api("payments?select=id,receipt_no,amount,method,paid_at,member_id,subscription_id,status&gym_id=eq." + S.gym + range + "&order=paid_at.desc&limit=" + limit);
     if (!rows.length) { box.appendChild(emptyState("مفيش مدفوعات لسه", "ابحث عن عضو فوق وسجّل أول تحصيل.")); return; }
     const ids = [...new Set(rows.map((r) => r.member_id).filter(Boolean))];
     const mem = ids.length ? await api("members?select=id,full_name,phone&id=in.(" + ids.join(",") + ")") : [];
@@ -2080,4 +2143,4 @@ function bindPushBtn() {
     b.onclick = enablePush;
   });
   paintPushBtn();
-}
+  }
