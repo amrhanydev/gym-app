@@ -6,12 +6,32 @@
 <meta name="theme-color" content="#312E81">
 <title>نظام إدارة الجيم</title>
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
+
+<!-- شاشة التحميل -->
+<div id="boot" class="boot">
+  <div class="boot-mark"><svg><use href="#i-dumbbell"></use></svg></div>
+  <div class="boot-bar"><span></span></div>
+  <p class="boot-txt">بيتم التحميل…</p>
+</div>
+
+<!-- شاشة مفيش إنترنت -->
+<div id="offline" class="offline hidden">
+  <div class="offline-card">
+    <span class="offline-ico"><svg><use href="#i-wifi-off"></use></svg></span>
+    <h2>مفيش إنترنت</h2>
+    <p>التطبيق محتاج اتصال بالنت. لو النت فصل وأنت شغال، بياناتك محفوظة والعمليات هتترفع لوحدها أول ما يرجع.</p>
+    <button class="btn primary" id="offline-retry" type="button">جرّب تاني</button>
+    <p class="offline-hint" id="offline-hint"></p>
+  </div>
+</div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <symbol id="i-dumbbell" viewBox="0 0 24 24"><path d="M6.5 6.5v11M3.5 9v5M17.5 6.5v11M20.5 9v5M6.5 12h11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
@@ -22,6 +42,7 @@
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 8V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20h6a2.5 2.5 0 0 0 2.5-2.5V16M10 12h10m0 0-3-3m3 3-3 3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M3 4l18 18M9.2 9.4A10.6 10.6 0 0 1 12 9c2.6 0 5 .9 6.9 2.4M6.2 12.5A10.7 10.7 0 0 1 8 11.4M3.1 9.4A15.4 15.4 0 0 1 8.5 6.6M15.9 6.8a15.4 15.4 0 0 1 5 2.6M2.6 15.5A15.6 15.6 0 0 1 7 13.3M17.2 13.4a15.6 15.6 0 0 1 4.2 2.1M12 19.5h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.7"/><path d="M12 7.5V12l3 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 8.5v4.5M12 16.4v.1" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M10.3 4.6 3.5 17a2 2 0 0 0 1.75 3h13.5a2 2 0 0 0 1.75-3L13.7 4.6a2 2 0 0 0-3.4 0Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
   <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M3 10h18M16.5 14.5h1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
@@ -561,6 +582,6 @@
 </div>
 
 <script src="jsbarcode.js?v=3"></script>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>
