@@ -58,12 +58,17 @@ jobs:
 
       - name: Collect APK
         run: |
+          echo "--- apk files found ---"
+          find . -name "*.apk" -type f -print || true
           mkdir -p out
-          find android/build/outputs -name "*.apk" -exec cp {} out/ \;
-          ls -la out
+          find . -name "*.apk" -type f -exec cp {} out/ \; || true
+          echo "--- out ---"
+          ls -la out || true
 
       - uses: actions/upload-artifact@v4
         with:
           name: gym-app-apk
-          path: out/*.apk
+          path: |
+            out/*.apk
+            android/**/*.apk
           if-no-files-found: error
