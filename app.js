@@ -739,7 +739,7 @@ document.addEventListener("DOMContentLoaded", () => {
   boot();
 });
 
-// ==================== المدفوعات والأقساط ====================
+// ==================== المدفوعات ====================
 const METHODS = { cash: "كاش", wallet: "محفظة إلكترونية", bank: "تحويل بنكي", cheque: "شيك" };
 let PAY = { member: null, sub: null, paid: 0, plan: null, installments: [] };
 
@@ -811,34 +811,11 @@ async function openPayMember(m) {
     $("#pay-amount").value = (left / 100) || "";
     $("#pay-sub-info").textContent = "اشتراك " + (PAY.sub.kind === "sessions" ? (PAY.sub.sessions_total + " حصة") : "شهري") + " · ينتهي " + PAY.sub.end_date;
 
-    const plans = await api("installment_plans?select=id,total_amount,installments_count,interval_days,first_due_date,status&subscription_id=eq." + PAY.sub.id + "&status=eq.active");
-    if (plans.length) {
-      PAY.plan = plans[0];
-      PAY.installments = await api("installments?select=id,seq,due_date,amount,paid_amount&plan_id=eq." + PAY.plan.id + "&order=seq");
-      $("#pay-plan-box").classList.remove("hidden");
-      renderInstallments();
-    } else if (left > 0) {
-      $("#pay-plan-box").classList.remove("hidden");
-      $("#pay-inst").innerHTML = "";
-      $("#pay-inst").appendChild(el("p", "muted small", "مفيش خطة أقساط — تقدر تقسّط المتبقي أسبوعيًا."));
-    }
+    PAY.plan = null;
+    PAY.installments = [];
   } catch (e) {
     $("#pay-msg").textContent = "خطأ: " + e.message;
   }
-}
-
-function renderInstallments() {
-  const box = $("#pay-inst");
-  box.innerHTML = "";
-  PAY.installments.forEach((i) => {
-    const row = el("div", "inst-row");
-    row.appendChild(el("span", "inst-seq", "قسط " + i.seq));
-    row.appendChild(el("span", "inst-date", fmtDate(i.due_date)));
-    row.appendChild(el("span", "inst-amt", egp(i.amount)));
-    const done = i.paid_amount >= i.amount;
-    row.appendChild(el("span", "pill " + (done ? "ok" : (i.due_date < localToday() ? "bad" : "warn")), done ? "مدفوع" : (i.due_date < localToday() ? "متأخر" : "مستحق")));
-    box.appendChild(row);
-  });
 }
 
 async function nextReceiptNo() {
@@ -867,7 +844,6 @@ async function collectPayment(e) {
     await api("payments", { method: "POST", body: [row] });
     commitNumber("receipt", rc.n);
     audit("payments", "insert", row.id, "تحصيل", { receipt_no: rc.no, amount });
-    await allocateToInstallments(amount, row.id);
     const left = Math.max(0, (PAY.sub.total_due || 0) - PAY.paid - amount);
     $("#pay-msg").textContent = "";
     showReceipt({ no: rc.no, amount, method, left, note });
@@ -879,54 +855,9 @@ async function collectPayment(e) {
   }
 }
 
-async function allocateToInstallments(amount, pid) {
-  if (!PAY.plan || !PAY.installments.length) return;
-  let left = amount;
-  for (const i of PAY.installments) {
-    if (left <= 0) break;
-    const need = i.amount - i.paid_amount;
-    if (need <= 0) continue;
-    const take = Math.min(need, left);
-    try {
-      await api("payment_allocations", { method: "POST", body: [{ id: newId(), gym_id: S.gym, payment_id: pid, installment_id: i.id, amount: take }] });
-    } catch (e) { /* التوزيع تحسيني */ }
-    await api("installments?id=eq." + i.id, { method: "PATCH", body: { paid_amount: i.paid_amount + take, paid_at: new Date().toISOString() } }).catch(() => {});
-    left -= take;
-  }
-}
+async function allocateToInstallments() { return; }
 
-async function makePlan() {
-  if (!PAY.sub) return;
-  const count = parseInt($("#pay-inst-count").value, 10);
-  const paidNow = PAY.paid;
-  const total = PAY.sub.total_due || 0;
-  const remaining = Math.max(0, total - paidNow);
-  if (remaining <= 0) { $("#pay-msg").textContent = "مفيش متبقي يتقسّط"; return; }
-  const base = Math.floor(remaining / count);
-  const first = new Date(); first.setDate(first.getDate() + 7);
-  const planId = newId();
-  const plan = {
-    id: planId, gym_id: S.gym, subscription_id: PAY.sub.id, total_amount: total,
-    down_payment: paidNow, installments_count: count, interval_days: 7,
-    first_due_date: first.getFullYear() + "-" + pad(first.getMonth() + 1, 2) + "-" + pad(first.getDate(), 2),
-    status: "active"
-  };
-  const rows = [];
-  for (let k = 1; k <= count; k++) {
-    const d = new Date(first.getTime()); d.setDate(d.getDate() + 7 * (k - 1));
-    rows.push({
-      id: newId(), gym_id: S.gym, plan_id: planId, seq: k,
-      due_date: d.getFullYear() + "-" + pad(d.getMonth() + 1, 2) + "-" + pad(d.getDate(), 2),
-      amount: k === count ? remaining - base * (count - 1) : base, paid_amount: 0
-    });
-  }
-  try {
-    await api("installment_plans", { method: "POST", body: [plan] });
-    await api("installments", { method: "POST", body: rows });
-    $("#pay-msg").textContent = "تم تقسيم المتبقي على " + count + " أقساط أسبوعية";
-    await openPayMember(PAY.member);
-  } catch (err) { $("#pay-msg").textContent = "تعذر التقسيط: " + err.message; }
-}
+async function makePlan() { return; }
 
 function showReceipt(p) {
   const box = $("#receipt-body");
@@ -1337,12 +1268,6 @@ async function openStatement(m) {
     const subs = await api("subscriptions?select=id,kind,start_date,end_date,sessions_total,price,discount,total_due,status&gym_id=eq." + S.gym + "&member_id=eq." + m.id + "&order=start_date.desc");
     const pays = await api("payments?select=receipt_no,amount,method,paid_at,status&gym_id=eq." + S.gym + "&member_id=eq." + m.id + "&order=paid_at.desc");
     const subIds = (subs || []).map((x) => x.id);
-    let plans = [], insts = [];
-    if (subIds.length) {
-      plans = await api("installment_plans?select=id,subscription_id&subscription_id=in.(" + subIds.join(",") + ")").catch(() => []);
-      const pids = (plans || []).map((x) => x.id);
-      if (pids.length) insts = await api("installments?select=plan_id,seq,due_date,amount,paid_amount&plan_id=in.(" + pids.join(",") + ")&order=seq").catch(() => []);
-    }
     const posted = (pays || []).filter((p) => p.status === "posted").reduce((a, p) => a + (p.amount || 0), 0);
     const due = (subs || []).reduce((a, x) => a + (x.total_due || 0), 0);
     box.innerHTML = "";
@@ -1367,14 +1292,6 @@ async function openStatement(m) {
     sec2.appendChild(stmtTable(["الإيصال", "التاريخ", "الطريقة", "المبلغ", "الحالة"],
       (pays || []).length ? pays.map((p) => { const d = new Date(p.paid_at); return [p.receipt_no, d.getFullYear() + "-" + pad(d.getMonth() + 1, 2) + "-" + pad(d.getDate(), 2), methodLabel(p.method), egp(p.amount), p.status === "posted" ? "مسدد" : "ملغي"]; }) : [["لا يوجد", "", "", "", ""]]));
     box.appendChild(sec2);
-
-    if ((insts || []).length) {
-      const sec3 = el("div", "stmt-sec");
-      sec3.appendChild(el("h4", null, "الأقساط"));
-      sec3.appendChild(stmtTable(["القسط", "الاستحقاق", "المبلغ", "المدفوع", "الحالة"],
-        insts.map((i) => [i.seq, i.due_date, egp(i.amount), egp(i.paid_amount), i.paid_amount >= i.amount ? "مدفوع" : (i.due_date < localToday() ? "متأخر" : "مستحق")])));
-      box.appendChild(sec3);
-    }
 
     const sum = el("div", "stmt-sum");
     [["إجمالي المستحق", egp(due)], ["إجمالي المدفوع", egp(posted)], ["المتبقي", egp(Math.max(0, due - posted))]].forEach(([k, v]) => {
