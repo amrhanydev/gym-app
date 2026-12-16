@@ -616,7 +616,7 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
   <div class="auth-cards">
     <form id="login-form" class="card auth-card">
       <h2>تسجيل الدخول</h2>
-      <label>البريد الإلكتروني<input id="l-email" type="email" autocomplete="username" required></label>
+      <label>اسم الدخول أو الموبايل أو البريد<input id="l-email" type="text" inputmode="text" autocomplete="username" placeholder="مثال: 1 أو 01012345678" required></label>
       <label>كلمة السر<input id="l-pass" type="password" autocomplete="current-password" required></label>
       <button class="btn primary" type="submit">دخول</button>
       <p id="login-err" class="err"></p>
@@ -878,6 +878,7 @@ nav button.active { color: var(--brand-600); background: var(--brand-50); }
             <label>اسم الموظف<input id="emp-name" required></label>
             <label>الموبايل<input id="emp-phone" inputmode="tel" required></label>
           </div>
+          <label>اسم الدخول (اللي هيكتبه في شاشة الدخول)<input id="emp-user" required autocomplete="off" placeholder="مثال: ahmed أو 1"></label>
           <label>كلمة سر مؤقتة (٨ حروف على الأقل)<input id="emp-pass" type="text" minlength="8" required autocomplete="off"></label>
           <button class="btn primary" type="submit">إنشاء حساب الموظف</button>
           <p class="err" id="emp-msg"></p>
@@ -1022,6 +1023,20 @@ async function signIn(email, password) {
   const j = await auth("token?grant_type=password", { email, password });
   S.token = j.access_token; S.refresh = j.refresh_token; S.user = j.user;
   save();
+}
+
+// بيحوّل اسم الدخول أو الموبايل للعنوان الحقيقي للحساب
+async function resolveLogin(identifier) {
+  const id = (identifier || "").trim();
+  if (!id || id.indexOf("@") >= 0) return id;
+  const r = await fetch(SUPABASE_URL + "/rest/v1/rpc/resolve_login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: API_KEY, Authorization: "Bearer " + API_KEY },
+    body: JSON.stringify({ p_identifier: id })
+  });
+  if (!r.ok) return null;
+  const email = await r.json().catch(() => null);
+  return typeof email === "string" ? email : null;
 }
 
 async function refreshSession() {
@@ -1604,7 +1619,13 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   $("#login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    try { await signIn($("#l-email").value.trim(), $("#l-pass").value); await loadProfile(); enterApp(); }
+    const ident = $("#l-email").value.trim();
+    try {
+      const email = await resolveLogin(ident);
+      if (!email) { $("#login-err").textContent = "مفيش حساب باسم الدخول أو الرقم ده. اسأل صاحب الجيم عن اسم الدخول بتاعك."; return; }
+      await signIn(email, $("#l-pass").value);
+      await loadProfile(); enterApp();
+    }
     catch (err) {
       if (S.token && /ملف مستخدم/.test(err.message || "")) { $("#login-err").textContent = ""; showSetup(); return; }
       $("#login-err").textContent = "تعذر الدخول: " + err.message;
@@ -2270,7 +2291,7 @@ async function loadStaff() {
   if (!box) return;
   box.innerHTML = "";
   try {
-    const rows = await api("profiles?select=id,full_name,role,phone,must_change_password&gym_id=eq." + S.gym + "&id=neq." + S.profile.id);
+    const rows = await api("profiles?select=id,full_name,role,phone,username,must_change_password&gym_id=eq." + S.gym + "&id=neq." + S.profile.id);
     if (!rows.length) { box.appendChild(emptyState("مفيش موظفين لسه", "أنشئ حساب موظف من الفورم فوق، وبعدها حدد صلاحياته.")); return; }
     for (const p of rows) {
       const card = el("div", "staff-card");
@@ -2280,7 +2301,7 @@ async function loadStaff() {
       head.appendChild(av);
       const who = el("div", "who");
       who.appendChild(el("span", "name", p.full_name));
-      who.appendChild(el("span", "meta", (ROLE_AR[p.role] || p.role) + (p.phone ? " · " + p.phone : "")));
+      who.appendChild(el("span", "meta", (ROLE_AR[p.role] || p.role) + (p.username ? " · اسم الدخول: " + p.username : "") + (p.phone ? " · " + p.phone : "")));
       head.appendChild(who);
       card.appendChild(head);
       let map = {};
@@ -2344,8 +2365,11 @@ async function createEmployee(e) {
   e.preventDefault();
   const name = $("#emp-name").value.trim();
   const phone = $("#emp-phone").value.trim();
+  const user = ($("#emp-user") && $("#emp-user").value.trim()) || "";
   const password = $("#emp-pass").value;
   if (!name || !phone || password.length < 8) { $("#emp-msg").textContent = "الاسم والموبايل وكلمة سر ٨ حروف مطلوبين"; return; }
+  if (user.length < 2) { $("#emp-msg").textContent = "اسم الدخول لازم يكون حرفين على الأقل"; return; }
+  if (!/^[\w.\-]+$/.test(user)) { $("#emp-msg").textContent = "اسم الدخول بحروف إنجليزي وأرقام ونقطة وشرطة بس"; return; }
   $("#emp-msg").textContent = "جارٍ إنشاء الحساب…";
   try {
     const r = await fetch(SUPABASE_URL + "/functions/v1/create-employee", {
@@ -2355,8 +2379,16 @@ async function createEmployee(e) {
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { $("#emp-msg").textContent = "لم يتم الإنشاء: " + (j.error || r.status); return; }
-    $("#emp-msg").textContent = "تم إنشاء الحساب. يدخل بـ: " + j.email + " وكلمة السر المؤقتة اللي كتبتها.";
-    $("#emp-name").value = ""; $("#emp-phone").value = ""; $("#emp-pass").value = "";
+    if (j.id) {
+      try {
+        await api("profiles?id=eq." + j.id, { method: "PATCH", body: { username: user, phone } });
+      } catch (e2) {
+        $("#emp-msg").textContent = "اتعمل الحساب لكن اسم الدخول ما اتسجلش (" + e2.message + ") — جرّب اسم دخول تاني.";
+        loadStaff(); return;
+      }
+    }
+    $("#emp-msg").textContent = "تم إنشاء الحساب. يدخل باسم الدخول: " + user + " (أو رقمه) وكلمة السر المؤقتة اللي كتبتها.";
+    $("#emp-name").value = ""; $("#emp-phone").value = ""; $("#emp-pass").value = ""; if ($("#emp-user")) $("#emp-user").value = "";
     loadStaff(); loadAudit();
   } catch (err) { $("#emp-msg").textContent = "لم يتم الإنشاء: " + err.message; }
 }
