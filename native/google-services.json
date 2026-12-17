@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "000000000000",
-    "project_id": "gym-placeholder",
-    "storage_bucket": "gym-placeholder.appspot.com"
+    "project_number": "848443564938",
+    "project_id": "gym-system-12372",
+    "storage_bucket": "gym-system-12372.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
+        "mobilesdk_app_id": "1:848443564938:android:9ed02878bbca86b2f3de73",
         "android_client_info": {
           "package_name": "com.amrhanydev.gymapp"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyPLACEHOLDER0000000000000000000000"
+          "current_key": "AIzaSyAhkazPcuWzwMHUkl_lL_KEXurQZKnNjUQ"
         }
       ],
       "services": {
