@@ -175,6 +175,10 @@ def main():
     gs = ROOT / "google-services.json"
     if not gs.exists():
         raise SystemExit("google-services.json مش موجود")
+    # لازم يكون جوّه موديول التطبيق نفسه عشان بلجن google-services يلاقيه
+    import shutil
+    shutil.copyfile(gs, APP / "google-services.json")
+    print("copied google-services.json -> app/")
     cfg = json.loads(gs.read_text(encoding="utf-8"))
     pid = (cfg.get("project_info") or {}).get("project_id", "")
     pkg = ((cfg.get("client") or [{}])[0].get("client_info") or {}).get("android_client_info", {}).get("package_name", "")
