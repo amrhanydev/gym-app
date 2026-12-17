@@ -2,6 +2,10 @@
 // يعمل مباشرة مع Supabase REST + Auth بدون أي مكتبات خارجية.
 const SUPABASE_URL = "https://pzmmmitmcyqocspnuoan.supabase.co";
 const API_KEY = "sb_publishable_FqtwiYOhGAUv2nMoAqMdUQ_PV586_oQ";
+
+// التطبيق الأندرويد (Capacitor) ولا متصفح؟
+const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
+const PushNative = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications) || null;
 const S = { token: null, refresh: null, user: null, gym: null, profile: null };
 
 const $ = (s) => document.querySelector(s);
@@ -230,7 +234,7 @@ function show(view) {
   if (view === "attendance") prepareAttendance();
   if (view === "payments") { loadPayments(); setPayPanel(false); }
   if (view === "alerts") loadAlerts();
-  if (view === "notifs") { loadNotifs(); loadRenewals(); }
+  if (view === "notifs") { loadNotifs(); loadRenewals(); askNotificationsOnce(); }
 }
 
 async function boot() {
@@ -293,6 +297,7 @@ function enterApp() {
   $("#login").classList.add("hidden");
   $("#app").classList.remove("hidden");
   show("members");
+  nativePushBoot();
   refreshNotifBadge();
   rpc("notify_due_reminders", { p_gym: S.gym }).then(() => refreshNotifBadge()).catch(() => {});
   if (S.profile && S.profile.must_change_password) {
@@ -711,7 +716,7 @@ async function checkIn(code) {
 
 
 // تسجيل عامل الخدمة (تثبيت كتطبيق + عمل بلا إنترنت للملفات)
-if ("serviceWorker" in navigator) {
+if (!NATIVE && "serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 }
 
@@ -1367,6 +1372,8 @@ async function enterMemberMode(m) {
   $("#login").classList.add("hidden");
   $("#app").classList.add("hidden");
   $("#member-app").classList.remove("hidden");
+  nativePushBoot();
+  loadMemberTgLink();
   $("#mv-name").textContent = m.full_name || "—";
   $("#mv-no").textContent = (m.member_no || "") + (m.phone ? " · " + m.phone : "");
   const av = $("#mv-avatar");
@@ -1584,8 +1591,83 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // ==================== الإعدادات ====================
+// ---------- تليجرام (اختياري): القناة شغالة بس لو فيه توكن بوت ----------
+async function fnCall(name, body, token) {
+  const r = await fetch(SUPABASE_URL + "/functions/v1/" + name, {
+    method: "POST",
+    headers: { apikey: API_KEY, Authorization: "Bearer " + (token || API_KEY), "Content-Type": "application/json" },
+    body: JSON.stringify(body || {})
+  });
+  const txt = await r.text();
+  let j = null;
+  try { j = txt ? JSON.parse(txt) : null; } catch (e) { j = { raw: txt }; }
+  if (!r.ok) throw new Error((j && (j.error || j.detail)) || ("HTTP " + r.status));
+  return j;
+}
+
+async function loadTg() {
+  const t = $("#tg-token"), u = $("#tg-username"), m = $("#tg-msg"), b = $("#tg-save");
+  if (!t) return;
+  if (b) b.onclick = saveTg;
+  try {
+    const rows = await api("gym_channels?select=tg_bot_token,tg_bot_username&gym_id=eq." + S.gym + "&limit=1");
+    const row = rows[0] || {};
+    t.value = row.tg_bot_token || "";
+    u.value = row.tg_bot_username || "";
+    if (m) m.textContent = row.tg_bot_token ? "تليجرام شغال — الرسائل بتتبعت للعضو اللي ربط البوت." : "تليجرام مقفول — مفيش أي رسائل بتتبعت.";
+  } catch (e) {
+    if (m) m.textContent = "مش قادر أقرأ إعدادات تليجرام: " + e.message;
+  }
+}
+
+async function saveTg() {
+  const t = $("#tg-token").value.trim();
+  const u = $("#tg-username").value.trim().replace(/^@/, "");
+  const m = $("#tg-msg");
+  if (m) m.textContent = "جارٍ الحفظ…";
+  try {
+    await api("gym_channels?on_conflict=gym_id", {
+      method: "POST",
+      body: { gym_id: S.gym, tg_bot_token: t || null, tg_bot_username: u || null },
+      prefer: "resolution=merge-duplicates,return=minimal"
+    });
+    if (t) {
+      try {
+        const r = await fnCall("channels", { action: "setup" }, S.token);
+        if (m) m.textContent = "تم الحفظ — تليجرام شغال" + (r && r.username ? " (@ " + r.username + ")" : "");
+      } catch (e2) {
+        if (m) m.textContent = "الإعدادات اتحفظت، بس ضبط الويب هوك فشل: " + e2.message;
+      }
+    } else if (m) {
+      m.textContent = "تم الحفظ — تليجرام مقفول";
+    }
+  } catch (e) {
+    if (m) m.textContent = "لم يتم الحفظ: " + e.message;
+  }
+}
+
+// رابط ربط تليجرام للعضو (بيظهر بس لو الجيم مفعّل بوت)
+async function loadMemberTgLink() {
+  const a = $("#mv-tg");
+  if (!a) return;
+  a.classList.add("hidden");
+  try {
+    const r = await fetch(SUPABASE_URL + "/rest/v1/rpc/gym_tg_link", {
+      method: "POST",
+      headers: { apikey: API_KEY, Authorization: "Bearer " + S.token, "Content-Type": "application/json" },
+      body: "{}"
+    });
+    if (!r.ok) return;
+    const u = await r.json();
+    if (typeof u !== "string" || !u) return;
+    a.href = "https://t.me/" + u + "?start=" + encodeURIComponent((MV && MV.member_no) || "");
+    a.classList.remove("hidden");
+  } catch (e) { /* تليجرام مش متظبط */ }
+}
+
 async function loadSettings() {
   loadWallets();
+  loadTg();
   const plans = await ensurePlans();
   const m = plans.find((p) => p.kind === "monthly");
   const sp = plans.find((p) => p.kind === "sessions");
@@ -2085,9 +2167,89 @@ function b64ToU8(b64) {
   return Uint8Array.from(s, (c) => c.charCodeAt(0));
 }
 
+// ---------- الإشعارات في التطبيق (FCM) ----------
+const PUSH_ASKED = "gym_push_asked";
+
+async function nativePerm() {
+  if (!PushNative) return "unavailable";
+  try { const p = await PushNative.checkPermissions(); return (p && p.receive) || "prompt"; }
+  catch (e) { return "prompt"; }
+}
+
+async function saveDeviceToken(token) {
+  await rpc("register_device", { p_token: token, p_platform: "android" });
+  localStorage.setItem("gym_fcm_token", token);
+}
+
+// نسجّل مستمعين مرة واحدة بس عند بدء التشغيل
+let nativePushInit = false;
+function initNativePush() {
+  if (!PushNative || nativePushInit) return;
+  nativePushInit = true;
+  PushNative.addListener("registration", (t) => {
+    const v = t && t.value;
+    if (!v) return;
+    saveDeviceToken(v).catch(() => {});
+    paintPushBtn();
+  }).catch(() => {});
+  PushNative.addListener("registrationError", () => {}).catch(() => {});
+  PushNative.addListener("pushNotificationReceived", () => {
+    refreshNotifBadge();
+    const nv = document.getElementById("view-notifs");
+    if (nv && !nv.classList.contains("hidden")) loadNotifs();
+    const mv = document.getElementById("mv-notifs");
+    if (mv && !document.getElementById("member-app").classList.contains("hidden")) loadMemberNotifs();
+  }).catch(() => {});
+  PushNative.addListener("pushNotificationActionPerformed", () => {
+    if (document.getElementById("member-app").classList.contains("hidden")) show("notifs");
+  }).catch(() => {});
+}
+
+// ask=true يعرض إذن النظام؛ ask=false يسجّل التوكن لو الإذن ممنوح بالفعل
+async function nativeSyncToken(ask) {
+  if (!PushNative) return false;
+  let perm = await nativePerm();
+  if (perm !== "granted") {
+    if (!ask) return false;
+    try { const r = await PushNative.requestPermissions(); perm = (r && r.receive) || "denied"; }
+    catch (e) { perm = "denied"; }
+    if (perm !== "granted") return false;
+  }
+  try { await PushNative.register(); } catch (e) { return false; }
+  return true;
+}
+
+// أول استخدام لشاشة الإشعارات: نسأل مرة واحدة في عمر التثبيت، وبعد كده أبدًا
+async function askNotificationsOnce() {
+  if (!NATIVE || !PushNative) return;
+  if (localStorage.getItem(PUSH_ASKED) === "1") return;
+  const perm = await nativePerm();
+  localStorage.setItem(PUSH_ASKED, "1");
+  if (perm === "granted") { await nativeSyncToken(false); paintPushBtn(); return; }
+  if (perm === "denied") return;
+  await nativeSyncToken(true);
+  paintPushBtn();
+}
+
+// عند فتح التطبيق: مفيش أي طلب إذن، بس تحديث التوكن لو الإذن ممنوح
+function nativePushBoot() {
+  if (!NATIVE || !PushNative) return;
+  initNativePush();
+  const saved = localStorage.getItem("gym_fcm_token");
+  if (saved) saveDeviceToken(saved).catch(() => {});
+  nativePerm().then((p) => { if (p === "granted") nativeSyncToken(false).then(() => paintPushBtn()); });
+}
+
 async function pushStatus() {
-  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return "unsupported";
-  if (typeof Notification !== "undefined" && Notification.permission === "denied") return "denied";
+  if (NATIVE) {
+    const perm = await nativePerm();
+    if (perm === "unavailable") return "unsupported";
+    if (perm === "denied") return "denied";
+    if (perm === "granted") return localStorage.getItem("gym_fcm_token") ? "native-on" : "native-off";
+    return "native-off";
+  }
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || typeof Notification === "undefined") return "unsupported";
+  if (Notification.permission === "denied") return "denied";
   try {
     const reg = await navigator.serviceWorker.getRegistration();
     const sub = reg ? await reg.pushManager.getSubscription() : null;
@@ -2095,23 +2257,49 @@ async function pushStatus() {
   } catch (e) { return "off"; }
 }
 
+function pushUnsupportedText() {
+  const ua = navigator.userAgent || "";
+  const iOS = /iPad|iPhone|iPod/.test(ua);
+  const standalone = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches;
+  if (iOS && !standalone) return "على الآيفون: ضيف التطبيق للشاشة الرئيسية الأول، وبعدها الإشعارات تشتغل";
+  if (location.protocol !== "https:" && location.hostname !== "localhost") return "الإشعارات محتاجة اتصال آمن (https)";
+  return "المتصفح ده مش بيدعم الإشعارات — افتح بكرووم أو نزّل تطبيق الأندرويد";
+}
+
 async function paintPushBtn() {
   const st = await pushStatus();
-  const label = st === "on" ? "الإشعارات شغالة على الجهاز ده"
-    : st === "denied" ? "الإشعارات مرفوضة من المتصفح"
-    : st === "unsupported" ? "المتصفح مش بيدعم الإشعارات"
+  const label = st === "on" || st === "native-on" ? "الإشعارات شغالة على الجهاز ده"
+    : st === "denied" ? (NATIVE ? "الإشعارات مقفولة من إعدادات الجهاز" : "الإشعارات مرفوضة من المتصفح")
+    : st === "unsupported" ? (NATIVE ? "الإشعارات مش متاحة في النسخة دي" : pushUnsupportedText())
     : "تشغيل الإشعارات";
   ["#push-on", "#push-on-mv"].forEach((sel) => {
     const b = $(sel);
     if (!b) return;
     b.textContent = label;
-    b.disabled = (st === "on" || st === "denied" || st === "unsupported");
+    b.disabled = (st === "on" || st === "native-on" || st === "denied" || st === "unsupported");
   });
 }
 
 async function enablePush() {
   try {
-    if (!("serviceWorker" in navigator) || !("PushManager" in window)) { toast("المتصفح ده مش بيدعم الإشعارات", "warn"); return; }
+    if (NATIVE) {
+      if (!PushNative) { toast("الإشعارات مش متاحة في النسخة دي", "warn"); return; }
+      localStorage.setItem(PUSH_ASKED, "1");
+      const started = await nativeSyncToken(true);
+      if (!started) {
+        const perm = await nativePerm();
+        toast(perm === "denied" ? "الإشعارات مقفولة — افتح إعدادات التطبيق واسمح بها" : "مش قدرت أشغل الإشعارات، جرّب تاني", "warn");
+        paintPushBtn();
+        return;
+      }
+      toast("تم تشغيل الإشعارات على الجهاز ده", "ok");
+      setTimeout(paintPushBtn, 1500);
+      return;
+    }
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || typeof Notification === "undefined") {
+      toast(pushUnsupportedText(), "warn");
+      return;
+    }
     const perm = await Notification.requestPermission();
     if (perm !== "granted") { toast("الإشعارات مرفوضة — افتح إعدادات المتصفح واسمح بها", "warn"); paintPushBtn(); return; }
     let reg = await navigator.serviceWorker.getRegistration();

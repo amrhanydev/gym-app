@@ -357,6 +357,15 @@
       <button class="btn primary" id="wallets-save" type="button">حفظ الأرقام</button>
     </div>
 
+    <div class="card form-card" id="tg-card">
+      <h2 style="margin:0 0 6px">تليجرام (اختياري)</h2>
+      <p class="muted small">لو حطيت توكن بوت تليجرام، كل إشعار بيوصل للعضو على تليجرام كمان. لو سبتها فاضية مفيش أي حاجة هتتبعت على تليجرام خالص.</p>
+      <label>توكن بوت تليجرام<input id="tg-token" autocomplete="off" placeholder="123456789:AA..."></label>
+      <label>اسم البوت (من غير @)<input id="tg-username" autocomplete="off" placeholder="gym_notify_bot"></label>
+      <button class="btn primary" id="tg-save" type="button">حفظ إعدادات تليجرام</button>
+      <p class="muted small" id="tg-msg"></p>
+    </div>
+
 
       <form class="card form-card" id="profile-form">
         <h2><svg class="h-ico"><use href="#i-users"></use></svg> بياناتي</h2>
@@ -443,6 +452,7 @@
         <h2 style="margin:0 0 6px">إشعاراتي</h2>
         <button class="btn ghost sm" id="push-on-mv" type="button">تشغيل الإشعارات</button>
       </div>
+      <a id="mv-tg" class="btn ghost sm hidden" target="_blank" rel="noopener" href="#">اربط تليجرام عشان الإشعارات توصلك عليه</a>
       <div id="mv-notifs" class="list"></div>
     </div>
     <div class="card hidden" id="mv-renew-card">
