@@ -118,23 +118,38 @@ public class MainActivity extends BridgeActivity {
 
 
 def icons():
-    try:
-        from PIL import Image
-    except ImportError:
-        subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "pillow"])
-        from PIL import Image
-    src = Image.open(ROOT.parent / "icon-512.png").convert("RGBA")
+    src_path = ROOT.parent / "icon-512.png"
     sizes = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
+    Image = None
+    try:
+        from PIL import Image as _Image
+        Image = _Image
+    except ImportError:
+        for args in ([sys.executable, "-m", "pip", "install", "-q", "--break-system-packages", "pillow"],
+                     [sys.executable, "-m", "pip", "install", "-q", "pillow"]):
+            try:
+                subprocess.check_call(args)
+                from PIL import Image as _Image
+                Image = _Image
+                break
+            except Exception:
+                continue
+    src = Image.open(src_path).convert("RGBA") if Image else None
     for d, px in sizes.items():
         out = RES / ("mipmap-" + d)
         out.mkdir(parents=True, exist_ok=True)
-        im = src.resize((px, px), Image.LANCZOS)
-        im.save(out / "ic_launcher.png")
-        im.save(out / "ic_launcher_round.png")
-        im.save(out / "ic_launcher_foreground.png")
+        if src is not None:
+            im = src.resize((px, px), Image.LANCZOS)
+            im.save(out / "ic_launcher.png")
+            im.save(out / "ic_launcher_round.png")
+            im.save(out / "ic_launcher_foreground.png")
+        else:
+            # من غير PIL: ننسخ نفس الأيقونة و أندرويد يصغّرها بنفسه
+            for name in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"):
+                (out / name).write_bytes(src_path.read_bytes())
     for x in glob.glob(str(RES / "mipmap-anydpi-v26" / "*.xml")):
         os.remove(x)
-    print("icons:", len(sizes), "densities")
+    print("icons:", len(sizes), "densities", "resized" if src is not None else "copied")
 
 
 def strings(s):
